@@ -1,2366 +1,962 @@
 <!DOCTYPE html>
 <html lang="fr" data-theme="light">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <!-- Standalone PWA Meta Tags (iPhone 13 Pro & Android) -->
-  <meta name="theme-color" content="#2563eb" id="meta-theme-color" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="MsgOS" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <title>MsgOS — Edu OS Diagnostic Launcher</title>
-  <style>
-    /* =========================================
-       1. DESIGN TOKENS (Locked White & Blue)
-       ========================================= */
-    :root,
-    html[data-theme="dark"],
-    html[data-theme="dim"],
-    html[data-theme="light"] {
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --surface-alt: #eff6ff;
-      --border: #dbeafe;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --accent: #2563eb;        /* Primary Blue (Faits / Actions) */
-      --accent-dim: #dbeafe;
-      --amber: #d97706;         /* Amber (À faire) */
-      --amber-dim: #fef3c7;
-      --bubble-out: #2563eb;
-      --bubble-out-text: #ffffff;
-      --bubble-in: #eff6ff;
-      --bubble-in-text: #0f172a;
-      --danger: #dc2626;
-      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    /* =========================================
-       2. RESET & KIOSK VIEWPORT (iPhone Safe-Area)
-       ========================================= */
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
-      overscroll-behavior: none;
-      background: #e2e8f0;
-      color: var(--text);
-      font-family: var(--font);
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .stage {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #e2e8f0;
-    }
-
-    .os-shell {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      padding-top: env(safe-area-inset-top);
-      padding-bottom: env(safe-area-inset-bottom);
-    }
-
-    @media (min-width: 520px) {
-      .os-shell {
-        width: 396px;
-        height: min(844px, 94vh);
-        border: 1px solid #cbd5e1;
-        border-radius: 34px;
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16);
-        padding-top: 0;
-        padding-bottom: 0;
-      }
-    }
-
-    /* =========================================
-       3. MINIMALIST OS STATUS BAR
-       ========================================= */
-    .status-bar {
-      height: 28px;
-      min-height: 28px;
-      padding: 0 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      font-weight: 600;
-      user-select: none;
-      z-index: 10;
-    }
-
-    .status-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .status-icon {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      color: var(--text);
-    }
-
-    .status-icon.off {
-      opacity: 0.35;
-    }
-
-    .status-icon svg {
-      width: 14px;
-      height: 14px;
-      display: block;
-    }
-
-    /* =========================================
-       4. SCREENS
-       ========================================= */
-    .screen {
-      display: none;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      width: 100%;
-      background: var(--bg);
-    }
-
-    .screen.active {
-      display: flex;
-    }
-
-    /* Home Header */
-    .top-header {
-      height: 54px;
-      min-height: 54px;
-      padding: 0 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 17px;
-      font-weight: 700;
-    }
-
-    .brand-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: var(--accent);
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .header-meta {
-      font-size: 10px;
-      color: var(--text-muted);
-      font-weight: 600;
-      letter-spacing: 0.4px;
-    }
-
-    .icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      color: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .icon-btn:active {
-      opacity: 0.7;
-    }
-
-    /* Thread / Group List */
-    .thread-list {
-      flex: 1;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-    }
-
-    .section-divider {
-      padding: 7px 14px;
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--text-muted);
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .thread-item {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 13px 14px;
-      background: transparent;
-      border: 0;
-      border-bottom: 1px solid var(--border);
-      color: var(--text);
-      text-align: left;
-      cursor: pointer;
-      min-height: 70px;
-    }
-
-    .thread-item:active {
-      background: var(--surface-alt);
-    }
-
-    .thread-item.pinned {
-      background: var(--surface);
-    }
-
-    .avatar {
-      width: 44px;
-      height: 44px;
-      min-width: 44px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      font-weight: 800;
-      background: var(--surface-alt);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .avatar.system {
-      border-radius: 999px;
-      background: var(--accent-dim);
-      color: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .thread-body {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .thread-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-
-    .thread-name {
-      font-size: 15px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .pin-badge {
-      font-size: 9px;
-      font-weight: 700;
-      color: var(--accent);
-      background: var(--accent-dim);
-      padding: 2px 6px;
-      border-radius: 999px;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      min-width: 9px;
-      border-radius: 999px;
-      background: var(--accent);
-    }
-
-    .status-dot.pending {
-      background: var(--amber);
-    }
-
-    .thread-preview {
-      font-size: 12px;
-      color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .count-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .mini-badge {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .mini-badge.done {
-      color: var(--accent);
-      background: var(--accent-dim);
-    }
-
-    .mini-badge.todo {
-      color: var(--amber);
-      background: var(--amber-dim);
-    }
-
-    /* =========================================
-       5. GROUP DIAGNOSTIC VIEW
-       ========================================= */
-    .chat-header {
-      height: 56px;
-      min-height: 56px;
-      padding: 0 10px 0 6px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .back-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 999px;
-      border: 0;
-      background: transparent;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    .back-btn:active {
-      background: var(--surface-alt);
-    }
-
-    .chat-title-wrap {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .chat-title {
-      font-size: 15px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .chat-subtitle {
-      font-size: 11px;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
-    .chat-subtitle .ok {
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .chat-subtitle .warn {
-      color: var(--amber);
-      font-weight: 600;
-    }
-
-    /* Filter Tabs: Tous / Faits / À faire */
-    .filter-tabs {
-      display: flex;
-      gap: 6px;
-      padding: 8px 12px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .tab-btn {
-      flex: 1;
-      padding: 7px 6px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text-muted);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-    }
-
-    .tab-btn.active {
-      background: var(--surface-alt);
-      color: var(--text);
-      border-color: var(--text-muted);
-    }
-
-    .tab-btn.active.done {
-      background: var(--accent-dim);
-      color: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .tab-btn.active.todo {
-      background: var(--amber-dim);
-      color: var(--amber);
-      border-color: var(--amber);
-    }
-
-    /* Diagnostic Test Cards */
-    .test-list {
-      flex: 1;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .test-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .test-card.done {
-      border-left: 3px solid var(--accent);
-    }
-
-    .test-card.todo {
-      border-left: 3px solid var(--amber);
-    }
-
-    .test-card-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .test-title {
-      font-size: 14px;
-      font-weight: 600;
-      line-height: 1.35;
-      color: var(--text);
-    }
-
-    .test-badge {
-      flex: 0 0 auto;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-
-    .test-badge.done {
-      background: var(--accent-dim);
-      color: var(--accent);
-    }
-
-    .test-badge.todo {
-      background: var(--amber-dim);
-      color: var(--amber);
-    }
-
-    .test-meta {
-      font-size: 12px;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .test-actions {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 8px;
-      padding-top: 2px;
-    }
-
-    .toggle-btn {
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .toggle-btn.mark-done {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
-
-    .toggle-btn.mark-todo {
-      background: transparent;
-      color: var(--text-muted);
-      border-color: var(--border);
-    }
-
-    .empty-state {
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 13px;
-      padding: 36px 20px;
-    }
-
-    /* Group Bottom Composer */
-    .composer-wrap {
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      padding: 8px 10px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .status-toggle-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .status-choice {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text-muted);
-      cursor: pointer;
-    }
-
-    .status-choice.active.todo {
-      border-color: var(--amber);
-      background: var(--amber-dim);
-      color: var(--amber);
-    }
-
-    .status-choice.active.done {
-      border-color: var(--accent);
-      background: var(--accent-dim);
-      color: var(--accent);
-    }
-
-    .composer {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .composer input {
-      flex: 1;
-      height: 42px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      padding: 0 14px;
-      font-size: 14px;
-      outline: none;
-    }
-
-    .composer input:focus {
-      border-color: var(--accent);
-    }
-
-    .send-btn {
-      width: 42px;
-      height: 42px;
-      min-width: 42px;
-      border-radius: 999px;
-      border: 0;
-      background: var(--accent);
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-weight: 700;
-    }
-
-    .send-btn:active {
-      opacity: 0.8;
-    }
-
-    /* =========================================
-       6. SYSTEM CONTROL CHAT VIEW
-       ========================================= */
-    .messages-area {
-      flex: 1;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-      padding: 12px 12px 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .msg {
-      max-width: 85%;
-      padding: 9px 12px;
-      border-radius: 14px;
-      font-size: 14px;
-      line-height: 1.4;
-      word-wrap: break-word;
-      white-space: pre-wrap;
-    }
-
-    .msg.in {
-      align-self: flex-start;
-      background: var(--bubble-in);
-      color: var(--bubble-in-text);
-      border-bottom-left-radius: 4px;
-    }
-
-    .msg.out {
-      align-self: flex-end;
-      background: var(--bubble-out);
-      color: var(--bubble-out-text);
-      border-bottom-right-radius: 4px;
-    }
-
-    .msg-time {
-      display: block;
-      font-size: 10px;
-      opacity: 0.65;
-      margin-top: 4px;
-      text-align: right;
-    }
-
-    .quick-pills {
-      display: flex;
-      gap: 6px;
-      padding: 8px 10px 4px;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      background: var(--bg);
-      border-top: 1px solid var(--border);
-    }
-
-    .pill-btn {
-      flex: 0 0 auto;
-      padding: 7px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--accent);
-      background: var(--accent-dim);
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .pill-btn.danger {
-      border-color: var(--danger);
-      background: transparent;
-      color: var(--danger);
-    }
-
-    /* =========================================
-       7. MODAL FOR ADDING A GROUP
-       ========================================= */
-    .modal-backdrop {
-      display: none;
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      z-index: 30;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-card {
-      width: 100%;
-      max-width: 340px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .modal-title {
-      font-size: 16px;
-      font-weight: 700;
-    }
-
-    .modal-input {
-      width: 100%;
-      height: 42px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      padding: 0 12px;
-      font-size: 14px;
-      outline: none;
-    }
-
-    .modal-input:focus {
-      border-color: var(--accent);
-    }
-
-    .modal-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-
-    .modal-btn {
-      padding: 8px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .modal-btn.primary {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
-
-    /* =========================================
-       8. INTERACTIVE TEST RUNNER & SUMMARY
-       ========================================= */
-    .runner-meta {
-      padding: 10px 12px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .runner-input {
-      width: 100%;
-      height: 38px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      padding: 0 12px;
-      font-size: 13px;
-      outline: none;
-    }
-
-    .runner-input:focus {
-      border-color: var(--accent);
-    }
-
-    .progress-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 5px;
-      background: var(--surface-alt);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-
-    .progress-fill {
-      height: 100%;
-      background: var(--accent);
-      width: 0%;
-      transition: width 0.2s ease;
-    }
-
-    .runner-body {
-      flex: 1;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .question-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .question-prompt {
-      font-size: 15px;
-      font-weight: 600;
-      line-height: 1.45;
-      color: var(--text);
-    }
-
-    .options-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .option-btn {
-      width: 100%;
-      text-align: left;
-      padding: 11px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-height: 44px;
-    }
-
-    .option-btn.selected {
-      border-color: var(--accent);
-      background: var(--accent-dim);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .option-letter {
-      width: 24px;
-      height: 24px;
-      min-width: 24px;
-      border-radius: 999px;
-      border: 1px solid currentColor;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .note-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: -6px;
-    }
-
-    .note-area {
-      width: 100%;
-      min-height: 62px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      padding: 8px 10px;
-      font-size: 13px;
-      font-family: var(--font);
-      resize: vertical;
-      outline: none;
-    }
-
-    .note-area:focus {
-      border-color: var(--accent);
-    }
-
-    .add-q-box {
-      border: 1px dashed var(--border);
-      border-radius: 14px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background: var(--surface);
-    }
-
-    .add-q-toggle {
-      background: transparent;
-      border: 0;
-      color: var(--accent);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: left;
-      padding: 2px 0;
-    }
-
-    .add-q-form {
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .add-q-form.open {
-      display: flex;
-    }
-
-    .runner-footer {
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .nav-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    .action-btn {
-      flex: 1;
-      height: 40px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 0 10px;
-    }
-
-    .action-btn:disabled {
-      opacity: 0.4;
-      cursor: default;
-    }
-
-    .action-btn.primary {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-      font-weight: 700;
-    }
-
-    .action-btn.outline-accent {
-      background: var(--accent-dim);
-      color: var(--accent);
-      border-color: var(--accent);
-    }
-
-    /* Summary View */
-    .summary-hero {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .summary-score {
-      font-size: 36px;
-      font-weight: 800;
-      color: var(--accent);
-      line-height: 1;
-    }
-
-    .summary-badge {
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: var(--accent-dim);
-      color: var(--accent);
-    }
-
-    .summary-badge.warn {
-      background: var(--amber-dim);
-      color: var(--amber);
-    }
-
-    .summary-meta {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .summary-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .summary-item.correct {
-      border-left: 3px solid var(--accent);
-    }
-
-    .summary-item.wrong {
-      border-left: 3px solid var(--amber);
-    }
-
-    .summary-q {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .summary-a {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .summary-a .ok { color: var(--accent); font-weight: 600; }
-    .summary-a .warn { color: var(--amber); font-weight: 600; }
-
-    /* Toast */
-    .toast {
-      position: absolute;
-      bottom: 84px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #2563eb;
-      color: #ffffff;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 8px 14px;
-      border-radius: 999px;
-      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      z-index: 40;
-      white-space: nowrap;
-    }
-
-    .toast.show {
-      opacity: 1;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#2563eb" id="meta-theme-color" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="StudioOS" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>StudioOS • Teacher Studio — Diagnostic 5 min</title>
+<style>
+/* 1. DESIGN TOKENS (Locked White & Blue) */
+:root,html[data-theme="dark"],html[data-theme="dim"],html[data-theme="light"]{--bg:#f8fafc;--surface:#fff;--surface-alt:#eff6ff;--border:#dbeafe;--text:#0f172a;--text-muted:#64748b;--accent:#2563eb;--accent-dim:#dbeafe;--amber:#d97706;--amber-dim:#fef3c7;--bubble-out:#2563eb;--bubble-out-text:#fff;--bubble-in:#eff6ff;--bubble-in-text:#0f172a;--danger:#dc2626;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+/* 2. RESET & KIOSK VIEWPORT */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;background:#e2e8f0;color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
+.stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#e2e8f0}
+.os-shell{position:relative;width:100%;height:100%;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+@media (min-width:520px){.os-shell{width:396px;height:min(844px,94vh);border:1px solid #cbd5e1;border-radius:34px;box-shadow:0 24px 60px rgba(15,23,42,.16);padding-top:0;padding-bottom:0}}
+/* 3. STATUS BAR */
+.status-bar{height:28px;min-height:28px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-bottom:1px solid var(--border);font-size:12px;font-weight:600;user-select:none;z-index:10}
+.status-right{display:flex;align-items:center;gap:8px}
+.status-icon{display:inline-flex;align-items:center;gap:4px;color:var(--text)}
+.status-icon.off{opacity:.35}
+.status-icon svg{width:14px;height:14px;display:block}
+/* 4. SCREENS */
+.screen{display:none;flex-direction:column;flex:1;min-height:0;width:100%;background:var(--bg)}
+.screen.active{display:flex}
+.top-header{height:54px;min-height:54px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700}
+.brand-dot{width:8px;height:8px;border-radius:999px;background:var(--accent)}
+.header-actions{display:flex;align-items:center;gap:8px}
+.header-meta{font-size:10px;color:var(--text-muted);font-weight:600;letter-spacing:.4px}
+.icon-btn{width:34px;height:34px;border-radius:999px;border:1px solid var(--border);background:var(--surface-alt);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn:active{opacity:.7}
+.thread-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.section-divider{padding:7px 14px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);background:var(--bg);border-bottom:1px solid var(--border)}
+.thread-item{width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;background:transparent;border:0;border-bottom:1px solid var(--border);color:var(--text);text-align:left;cursor:pointer;min-height:70px}
+.thread-item:active{background:var(--surface-alt)}
+.thread-item.pinned{background:var(--surface)}
+.avatar{width:44px;height:44px;min-width:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:var(--surface-alt);color:var(--text);border:1px solid var(--border)}
+.avatar.system{border-radius:999px;background:var(--accent-dim);color:var(--accent);border-color:var(--accent)}
+.thread-body{flex:1;min-width:0}
+.thread-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.thread-name{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.pin-badge{font-size:9px;font-weight:700;color:var(--accent);background:var(--accent-dim);padding:2px 6px;border-radius:999px;text-transform:uppercase;letter-spacing:.4px}
+.status-dot{width:9px;height:9px;min-width:9px;border-radius:999px;background:var(--accent)}
+.status-dot.pending{background:var(--amber)}
+.thread-preview{font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mini-badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+.mini-badge.done{color:var(--accent);background:var(--accent-dim)}
+.mini-badge.todo{color:var(--amber);background:var(--amber-dim)}
+/* 5. GROUP VIEW */
+.chat-header{height:56px;min-height:56px;padding:0 10px 0 6px;display:flex;align-items:center;gap:6px;background:var(--surface);border-bottom:1px solid var(--border)}
+.back-btn{width:40px;height:40px;border-radius:999px;border:0;background:transparent;color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.back-btn:active{background:var(--surface-alt)}
+.chat-title-wrap{flex:1;min-width:0}
+.chat-title{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-subtitle{font-size:11px;color:var(--text-muted);font-weight:500}
+.chat-subtitle .ok{color:var(--accent);font-weight:600}
+.chat-subtitle .warn{color:var(--amber);font-weight:600}
+.filter-tabs{display:flex;gap:6px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+.tab-btn{flex:1;padding:7px 6px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text-muted);font-size:12px;font-weight:600;cursor:pointer;text-align:center}
+.tab-btn.active{background:var(--surface-alt);color:var(--text);border-color:var(--text-muted)}
+.tab-btn.active.done{background:var(--accent-dim);color:var(--accent);border-color:var(--accent)}
+.tab-btn.active.todo{background:var(--amber-dim);color:var(--amber);border-color:var(--amber)}
+.test-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:10px}
+.test-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.test-card.done{border-left:3px solid var(--accent)}
+.test-card.todo{border-left:3px solid var(--amber)}
+.test-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.test-title{font-size:14px;font-weight:600;line-height:1.35;color:var(--text)}
+.test-badge{flex:0 0 auto;font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;text-transform:uppercase;letter-spacing:.3px}
+.test-badge.done{background:var(--accent-dim);color:var(--accent)}
+.test-badge.todo{background:var(--amber-dim);color:var(--amber)}
+.test-meta{font-size:12px;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.test-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:2px}
+.toggle-btn{padding:6px 11px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);display:inline-flex;align-items:center;gap:5px}
+.toggle-btn.mark-done{background:var(--accent);color:#fff;border-color:var(--accent)}
+.toggle-btn.mark-todo{background:transparent;color:var(--text-muted);border-color:var(--border)}
+.empty-state{text-align:center;color:var(--text-muted);font-size:13px;padding:36px 20px}
+.composer-wrap{background:var(--surface);border-top:1px solid var(--border);padding:8px 10px 10px;display:flex;flex-direction:column;gap:8px}
+.composer{display:flex;align-items:center;gap:8px}
+.composer input{flex:1;height:42px;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--text);padding:0 14px;font-size:14px;outline:none}
+.composer input:focus{border-color:var(--accent)}
+.send-btn{width:42px;height:42px;min-width:42px;border-radius:999px;border:0;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700}
+.send-btn:active{opacity:.8}
+.tagline{font-size:11px;color:var(--text-muted);text-align:center;font-weight:600}
+/* 6. SYSTEM CHAT */
+.messages-area{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 12px 8px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:85%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.4;word-wrap:break-word;white-space:pre-wrap}
+.msg.in{align-self:flex-start;background:var(--bubble-in);color:var(--bubble-in-text);border-bottom-left-radius:4px}
+.msg.out{align-self:flex-end;background:var(--bubble-out);color:var(--bubble-out-text);border-bottom-right-radius:4px}
+.msg-time{display:block;font-size:10px;opacity:.65;margin-top:4px;text-align:right}
+.quick-pills{display:flex;gap:6px;padding:8px 10px 4px;overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--bg);border-top:1px solid var(--border)}
+.pill-btn{flex:0 0 auto;padding:7px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--accent-dim);color:var(--accent);font-size:12px;font-weight:600;cursor:pointer}
+.pill-btn.danger{border-color:var(--danger);background:transparent;color:var(--danger)}
+/* 7. MODAL */
+.modal-backdrop{display:none;position:absolute;inset:0;background:rgba(0,0,0,.72);z-index:30;align-items:center;justify-content:center;padding:18px}
+.modal-backdrop.open{display:flex}
+.modal-card{width:100%;max-width:340px;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.modal-title{font-size:16px;font-weight:700}
+.modal-input{width:100%;height:42px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);padding:0 12px;font-size:14px;outline:none}
+.modal-input:focus{border-color:var(--accent)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px}
+.modal-btn{padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
+.modal-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* 8. RUNNER & SUMMARY */
+.runner-meta{padding:10px 12px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+.runner-input{width:100%;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);padding:0 12px;font-size:13px;outline:none}
+.runner-input:focus{border-color:var(--accent)}
+.progress-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--text-muted);font-weight:600}
+.timer{color:var(--accent);font-weight:700}
+.progress-track{width:100%;height:5px;background:var(--surface-alt);border-radius:999px;overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);width:0%;transition:width .2s ease}
+.runner-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:12px}
+.question-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.question-prompt{font-size:15px;font-weight:600;line-height:1.45;color:var(--text)}
+.options-list{display:flex;flex-direction:column;gap:8px}
+.option-btn{width:100%;text-align:left;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:44px}
+.option-btn.selected{border-color:var(--accent);background:var(--accent-dim);color:var(--accent);font-weight:600}
+.option-letter{width:24px;height:24px;min-width:24px;border-radius:999px;border:1px solid currentColor;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.note-label{font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:-6px}
+.note-area{width:100%;min-height:62px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);padding:8px 10px;font-size:13px;font-family:var(--font);resize:vertical;outline:none}
+.note-area:focus{border-color:var(--accent)}
+.add-q-box{border:1px dashed var(--border);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.add-q-toggle{background:transparent;border:0;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;text-align:left;padding:2px 0}
+.add-q-form{display:none;flex-direction:column;gap:8px}
+.add-q-form.open{display:flex}
+.runner-footer{background:var(--surface);border-top:1px solid var(--border);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.nav-row{display:flex;gap:8px}
+.action-btn{flex:1;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;padding:0 10px}
+.action-btn:disabled{opacity:.4;cursor:default}
+.action-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.action-btn.outline-accent{background:var(--accent-dim);color:var(--accent);border-color:var(--accent)}
+.summary-hero{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.summary-score{font-size:36px;font-weight:800;color:var(--accent);line-height:1}
+.summary-badge{font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;background:var(--accent-dim);color:var(--accent)}
+.summary-badge.warn{background:var(--amber-dim);color:var(--amber)}
+.summary-meta{font-size:12px;color:var(--text-muted)}
+.summary-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:4px}
+.summary-item.correct{border-left:3px solid var(--accent)}
+.summary-item.wrong{border-left:3px solid var(--amber)}
+.summary-q{font-size:13px;font-weight:600;color:var(--text)}
+.summary-a{font-size:12px;color:var(--text-muted)}
+.summary-a .ok{color:var(--accent);font-weight:600}
+.summary-a .warn{color:var(--amber);font-weight:600}
+/* Remédiation Zero Work Taken Home */
+.remed{background:var(--surface);border:1px solid var(--accent);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.remed-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.remed h4{font-size:14px}
+.remed ol{padding-left:18px;font-size:13px;line-height:1.55}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.skill-chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
+.skill-chip.good{color:var(--accent);background:var(--accent-dim)}
+.skill-chip.bad{color:var(--amber);background:var(--amber-dim)}
+.latex-box{background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.latex-title{font-size:12px;font-weight:700;color:var(--accent)}
+.latex-box pre{font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:150px;overflow:auto;white-space:pre;color:var(--text)}
+/* Toast */
+.toast{position:absolute;bottom:84px;left:50%;transform:translateX(-50%);background:#2563eb;color:#fff;font-size:12px;font-weight:700;padding:8px 14px;border-radius:999px;box-shadow:0 8px 24px rgba(37,99,235,.35);opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:40;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
 </head>
 <body>
-  <div class="stage">
-    <main class="os-shell" id="os-shell">
-      <!-- 1. Minimalist OS Status Bar -->
-      <header class="status-bar" aria-label="Barre d'état">
-        <span id="status-time">--:--</span>
-        <div class="status-right">
-          <span class="status-icon" id="status-wifi" title="Wi-Fi">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
-              <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
-              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-              <circle cx="12" cy="20" r="1" fill="currentColor"></circle>
-            </svg>
-          </span>
-          <span class="status-icon" id="status-signal" title="Réseau">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <rect x="2" y="16" width="3" height="5" rx="0.5"></rect>
-              <rect x="7" y="12" width="3" height="9" rx="0.5"></rect>
-              <rect x="12" y="8" width="3" height="13" rx="0.5"></rect>
-              <rect x="17" y="4" width="3" height="17" rx="0.5"></rect>
-            </svg>
-          </span>
-          <span class="status-icon" id="status-battery" title="Batterie">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="2" y="7" width="17" height="10" rx="2"></rect>
-              <path d="M22 10v4"></path>
-              <rect x="4" y="9" width="10" height="6" fill="currentColor" stroke="none"></rect>
-            </svg>
-            <span id="status-battery-pct">84%</span>
-          </span>
-        </div>
-      </header>
+<div class="stage">
+<main class="os-shell" id="os-shell">
+  <header class="status-bar" aria-label="Barre d'état">
+    <span id="status-time">--:--</span>
+    <div class="status-right">
+      <span class="status-icon" id="status-wifi" title="Wi-Fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><circle cx="12" cy="20" r="1" fill="currentColor"></circle></svg></span>
+      <span class="status-icon" id="status-signal" title="Réseau"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="16" width="3" height="5" rx="0.5"></rect><rect x="7" y="12" width="3" height="9" rx="0.5"></rect><rect x="12" y="8" width="3" height="13" rx="0.5"></rect><rect x="17" y="4" width="3" height="17" rx="0.5"></rect></svg></span>
+      <span class="status-icon" id="status-battery" title="Batterie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="17" height="10" rx="2"></rect><path d="M22 10v4"></path><rect x="4" y="9" width="10" height="6" fill="currentColor" stroke="none"></rect></svg><span id="status-battery-pct">84%</span></span>
+    </div>
+  </header>
 
-      <!-- 2. Home Screen: System Control + Class Groups -->
-      <section class="screen active" id="screen-home" aria-label="Groupes et système">
-        <div class="top-header">
-          <div class="brand">
-            <span class="brand-dot"></span>
-            <span>MsgOS • Edu OS</span>
-          </div>
-          <div class="header-actions">
-            <span class="header-meta" id="header-theme-label">LIGHT</span>
-            <button type="button" class="icon-btn" id="btn-open-group-modal" title="Ajouter un groupe" aria-label="Ajouter un groupe">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                <path d="M12 5v14M5 12h14"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="thread-list" id="thread-list"></div>
-      </section>
+  <!-- Accueil : System Control + groupes -->
+  <section class="screen active" id="screen-home" aria-label="Groupes et système">
+    <div class="top-header">
+      <div class="brand"><span class="brand-dot"></span><span>StudioOS • Teacher Studio</span></div>
+      <div class="header-actions">
+        <span class="header-meta" id="header-theme-label">LIGHT</span>
+        <button type="button" class="icon-btn" id="btn-open-group-modal" title="Ajouter un groupe" aria-label="Ajouter un groupe"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+    </div>
+    <div class="thread-list" id="thread-list"></div>
+  </section>
 
-      <!-- 3. System Control Bot View -->
-      <section class="screen" id="screen-system" aria-label="System Control">
-        <div class="chat-header">
-          <button type="button" class="back-btn" id="btn-back-system" aria-label="Retour">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 18l-6-6 6-6"></path>
-            </svg>
-          </button>
-          <div class="chat-title-wrap">
-            <div class="chat-title">System Control</div>
-            <div class="chat-subtitle"><span class="ok">OS Daemon • Commandes actives</span></div>
-          </div>
-        </div>
+  <!-- System Control -->
+  <section class="screen" id="screen-system" aria-label="System Control">
+    <div class="chat-header">
+      <button type="button" class="back-btn" id="btn-back-system" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+      <div class="chat-title-wrap"><div class="chat-title">System Control</div><div class="chat-subtitle"><span class="ok">OS Daemon • Commandes actives</span></div></div>
+    </div>
+    <div class="messages-area" id="system-messages"></div>
+    <div class="quick-pills" id="quick-pills">
+      <button type="button" class="pill-btn" data-cmd="/wifi">/wifi</button>
+      <button type="button" class="pill-btn" data-cmd="/brightness">/brightness</button>
+      <button type="button" class="pill-btn" data-cmd="/battery">/battery</button>
+      <button type="button" class="pill-btn" data-cmd="/status">/status</button>
+      <button type="button" class="pill-btn danger" data-cmd="/reset">/reset</button>
+    </div>
+    <div class="composer-wrap">
+      <form class="composer" id="system-form" autocomplete="off">
+        <input type="text" id="system-input" placeholder="Commande (/wifi, /status...)" />
+        <button type="submit" class="send-btn" aria-label="Envoyer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"></path><path d="M22 2L15 22L11 13L2 9L22 2Z"></path></svg></button>
+      </form>
+    </div>
+  </section>
 
-        <div class="messages-area" id="system-messages"></div>
+  <!-- Groupe : tests Faits / À faire -->
+  <section class="screen" id="screen-group" aria-label="Tests diagnostiques du groupe">
+    <div class="chat-header">
+      <button type="button" class="back-btn" id="btn-back-group" aria-label="Retour aux groupes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+      <div class="chat-title-wrap"><div class="chat-title" id="group-title">1AC — Groupe 1</div><div class="chat-subtitle" id="group-stats">Faits: 0 | À faire: 0</div></div>
+    </div>
+    <div class="filter-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-filter="all" id="tab-all">Tous</button>
+      <button type="button" class="tab-btn done" data-filter="done" id="tab-done">Faits</button>
+      <button type="button" class="tab-btn todo" data-filter="todo" id="tab-todo">À faire</button>
+    </div>
+    <div class="test-list" id="test-list"></div>
+    <div class="composer-wrap">
+      <button type="button" class="action-btn primary" id="btn-new-test-now" style="width:100%;">+ Diagnostic 5 min (Zero Work Taken Home)</button>
+      <div class="tagline">Score + faille principale + fiche de remédiation avant la sonnerie</div>
+      <form class="composer" id="test-form" autocomplete="off">
+        <input type="text" id="test-input" placeholder="Nom du diagnostic rapide..." />
+        <button type="submit" class="send-btn" aria-label="Créer et ouvrir"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </form>
+    </div>
+  </section>
 
-        <div class="quick-pills" id="quick-pills">
-          <button type="button" class="pill-btn" data-cmd="/wifi">/wifi</button>
-          <button type="button" class="pill-btn" data-cmd="/brightness">/brightness</button>
-          <button type="button" class="pill-btn" data-cmd="/battery">/battery</button>
-          <button type="button" class="pill-btn" data-cmd="/status">/status</button>
-          <button type="button" class="pill-btn danger" data-cmd="/reset">/reset</button>
-        </div>
-
-        <div class="composer-wrap">
-          <form class="composer" id="system-form" autocomplete="off">
-            <input type="text" id="system-input" placeholder="Commande (/wifi, /status...)" />
-            <button type="submit" class="send-btn" aria-label="Envoyer">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 2L11 13"></path>
-                <path d="M22 2L15 22L11 13L2 9L22 2Z"></path>
-              </svg>
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <!-- 4. Group View: Tests Diagnostiques (Faits & À faire) -->
-      <section class="screen" id="screen-group" aria-label="Tests diagnostiques du groupe">
-        <div class="chat-header">
-          <button type="button" class="back-btn" id="btn-back-group" aria-label="Retour aux groupes">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 18l-6-6 6-6"></path>
-            </svg>
-          </button>
-          <div class="chat-title-wrap">
-            <div class="chat-title" id="group-title">1AC — Groupe 1</div>
-            <div class="chat-subtitle" id="group-stats">Faits: 0 | À faire: 0</div>
-          </div>
-        </div>
-
-        <!-- Filter Tabs -->
-        <div class="filter-tabs" role="tablist">
-          <button type="button" class="tab-btn active" data-filter="all" id="tab-all">Tous</button>
-          <button type="button" class="tab-btn done" data-filter="done" id="tab-done">Faits</button>
-          <button type="button" class="tab-btn todo" data-filter="todo" id="tab-todo">À faire</button>
-        </div>
-
-        <!-- Tests List -->
-        <div class="test-list" id="test-list"></div>
-
-        <!-- Quick Add Test Input Bar -->
-        <div class="composer-wrap">
-          <button type="button" class="action-btn primary" id="btn-new-test-now" style="width: 100%;">
-            + Nouveau test diagnostique
-          </button>
-          <div class="status-toggle-row" style="display:none;">
-            <button type="button" class="status-choice active todo" id="choice-todo" data-status="todo">● À faire</button>
-            <button type="button" class="status-choice done" id="choice-done" data-status="done">✓ Fait</button>
-          </div>
-          <form class="composer" id="test-form" autocomplete="off">
-            <input type="text" id="test-input" placeholder="Nom du test rapide..." />
-            <button type="submit" class="send-btn" aria-label="Créer et ouvrir">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                <path d="M12 5v14M5 12h14"></path>
-              </svg>
-            </button>
-          </form>
-        </div>
-      </section>
-
-      <!-- 5. Screen 3: Interactive Test & Questions Runner -->
-      <section class="screen" id="screen-runner" aria-label="Test et questions">
-        <div class="chat-header">
-          <button type="button" class="back-btn" id="btn-back-runner" aria-label="Retour au groupe">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 18l-6-6 6-6"></path>
-            </svg>
-          </button>
-          <div class="chat-title-wrap">
-            <div class="chat-title" id="runner-title">Test diagnostique</div>
-            <div class="chat-subtitle" id="runner-group-name">Groupe</div>
-          </div>
-        </div>
-
-        <div class="runner-meta">
-          <input type="text" class="runner-input" id="runner-student" placeholder="Nom de l'élève / session (optionnel)" />
-          <div class="progress-row">
-            <span id="runner-progress-text">Question 1 / 1</span>
-            <span id="runner-answered-text">0 répondue(s)</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill" id="runner-progress-fill"></div>
-          </div>
-        </div>
-
-        <div class="runner-body">
-          <div class="question-card" id="question-card">
-            <div class="question-prompt" id="q-prompt"></div>
-            <div class="options-list" id="q-options"></div>
-            <label class="note-label" for="q-note">Note / réponse rapide</label>
-            <textarea class="note-area" id="q-note" placeholder="Justification, erreur observée ou remarque..."></textarea>
-          </div>
-
-          <div class="add-q-box">
-            <button type="button" class="add-q-toggle" id="btn-toggle-add-q">+ Ajouter une question</button>
-            <div class="add-q-form" id="add-q-form">
-              <input type="text" class="runner-input" id="custom-q-text" placeholder="Énoncé de la question (ex: Calculer 2x + 3 pour x = 4)" />
-              <input type="text" class="runner-input" id="custom-q-opts" placeholder="Choix séparés par | (ex: 9 | 11 | 12 | 14)" />
-              <button type="button" class="action-btn outline-accent" id="btn-save-custom-q">Ajouter au test</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="runner-footer">
-          <div class="nav-row">
-            <button type="button" class="action-btn" id="btn-prev-q">Précédent</button>
-            <button type="button" class="action-btn outline-accent" id="btn-save-draft">Enregistrer</button>
-            <button type="button" class="action-btn" id="btn-next-q">Suivant</button>
-          </div>
-          <button type="button" class="action-btn primary" id="btn-finish-test">Terminer &amp; Sauvegarder</button>
-        </div>
-      </section>
-
-      <!-- 6. Screen 4: Saved Result / Start New One -->
-      <section class="screen" id="screen-summary" aria-label="Résultat sauvegardé">
-        <div class="chat-header">
-          <button type="button" class="back-btn" id="btn-back-summary" aria-label="Retour au groupe">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 18l-6-6 6-6"></path>
-            </svg>
-          </button>
-          <div class="chat-title-wrap">
-            <div class="chat-title" id="summary-title">Résultat du test</div>
-            <div class="chat-subtitle" id="summary-subtitle">Sauvegardé localement</div>
-          </div>
-        </div>
-
-        <div class="runner-body" id="summary-body"></div>
-
-        <div class="runner-footer">
-          <div class="nav-row">
-            <button type="button" class="action-btn" id="btn-edit-answers">Modifier les réponses</button>
-            <button type="button" class="action-btn" id="btn-summary-to-group">Retour au groupe</button>
-          </div>
-          <button type="button" class="action-btn primary" id="btn-start-new-test">Démarrer un nouveau test</button>
-        </div>
-      </section>
-
-      <!-- Toast Confirmation -->
-      <div class="toast" id="toast" role="status" aria-live="polite">Réponses enregistrées ✓</div>
-
-      <!-- Modal: Add New Group -->
-      <div class="modal-backdrop" id="group-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="modal-card">
-          <div class="modal-title" id="modal-title">Nouveau groupe</div>
-          <input type="text" class="modal-input" id="new-group-name" placeholder="Ex : 2AC — Groupe 2" maxlength="40" />
-          <div class="modal-actions">
-            <button type="button" class="modal-btn" id="btn-cancel-group">Annuler</button>
-            <button type="button" class="modal-btn primary" id="btn-save-group">Créer</button>
-          </div>
+  <!-- Test en cours -->
+  <section class="screen" id="screen-runner" aria-label="Test et questions">
+    <div class="chat-header">
+      <button type="button" class="back-btn" id="btn-back-runner" aria-label="Retour au groupe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+      <div class="chat-title-wrap"><div class="chat-title" id="runner-title">Test diagnostique</div><div class="chat-subtitle" id="runner-group-name">Groupe</div></div>
+    </div>
+    <div class="runner-meta">
+      <input type="text" class="runner-input" id="runner-student" placeholder="Nom de l'élève / session (optionnel)" />
+      <div class="progress-row"><span id="runner-progress-text">Question 1 / 1</span><span class="timer" id="runner-timer"></span><span id="runner-answered-text">0 répondue(s)</span></div>
+      <div class="progress-track"><div class="progress-fill" id="runner-progress-fill"></div></div>
+    </div>
+    <div class="runner-body">
+      <div class="question-card" id="question-card">
+        <div class="question-prompt" id="q-prompt"></div>
+        <div class="options-list" id="q-options"></div>
+        <label class="note-label" for="q-note">Note / réponse rapide</label>
+        <textarea class="note-area" id="q-note" placeholder="Justification, erreur observée ou remarque..."></textarea>
+      </div>
+      <div class="add-q-box">
+        <button type="button" class="add-q-toggle" id="btn-toggle-add-q">+ Ajouter une question</button>
+        <div class="add-q-form" id="add-q-form">
+          <input type="text" class="runner-input" id="custom-q-text" placeholder="Énoncé de la question (ex: Calculer 2x + 3 pour x = 4)" />
+          <input type="text" class="runner-input" id="custom-q-opts" placeholder="Choix séparés par | (ex: 9 | 11 | 12 | 14)" />
+          <button type="button" class="action-btn outline-accent" id="btn-save-custom-q">Ajouter au test</button>
         </div>
       </div>
-    </main>
+    </div>
+    <div class="runner-footer">
+      <div class="nav-row">
+        <button type="button" class="action-btn" id="btn-prev-q">Précédent</button>
+        <button type="button" class="action-btn outline-accent" id="btn-save-draft">Enregistrer</button>
+        <button type="button" class="action-btn" id="btn-next-q">Suivant</button>
+      </div>
+      <button type="button" class="action-btn primary" id="btn-finish-test">Terminer &amp; Sauvegarder</button>
+    </div>
+  </section>
+
+  <!-- Résultat + remédiation -->
+  <section class="screen" id="screen-summary" aria-label="Résultat sauvegardé">
+    <div class="chat-header">
+      <button type="button" class="back-btn" id="btn-back-summary" aria-label="Retour au groupe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+      <div class="chat-title-wrap"><div class="chat-title" id="summary-title">Résultat du test</div><div class="chat-subtitle" id="summary-subtitle">Sauvegardé localement</div></div>
+    </div>
+    <div class="runner-body" id="summary-body"></div>
+    <div class="runner-footer">
+      <div class="nav-row">
+        <button type="button" class="action-btn" id="btn-edit-answers">Modifier les réponses</button>
+        <button type="button" class="action-btn" id="btn-summary-to-group">Retour au groupe</button>
+      </div>
+      <button type="button" class="action-btn primary" id="btn-start-new-test">Démarrer un nouveau diagnostic</button>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">Réponses enregistrées ✓</div>
+
+  <div class="modal-backdrop" id="group-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-title" id="modal-title">Nouveau groupe</div>
+      <input type="text" class="modal-input" id="new-group-name" placeholder="Ex : 2AC — Groupe 2" maxlength="40" />
+      <div class="modal-actions">
+        <button type="button" class="modal-btn" id="btn-cancel-group">Annuler</button>
+        <button type="button" class="modal-btn primary" id="btn-save-group">Créer</button>
+      </div>
+    </div>
   </div>
+</main>
+</div>
 
-  <script>
-    (function () {
-      'use strict';
+<script>
+(function () {
+  'use strict';
 
-      var STORAGE_KEY = 'msgos_eduos_diag_v1';
-      var BOOT_TIME = Date.now();
-      var THEMES = ['light'];
-      var THEME_META = { light: '#2563eb' };
-      var THEME_LABEL = { light: 'LIGHT' };
+  var STORAGE_KEY = 'msgos_eduos_diag_v1'; /* clé conservée : les données existantes restent lisibles */
+  var BOOT_TIME = Date.now();
+  var THEME_META = { light: '#2563eb' };
+  var THEME_LABEL = { light: 'LIGHT' };
+  var EXPRESS_SECONDS = 300;
 
-      function formatTime(ts) {
-        var d = ts ? new Date(ts) : new Date();
-        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  /* ---------- Utilitaires ---------- */
+  function p2(n) { return String(n).padStart(2, '0'); }
+  function formatTime(ts) { var d = ts ? new Date(ts) : new Date(); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function todayLabel() { var d = new Date(); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function makeInitials(name) {
+    var parts = name.replace(/[—-]/g, ' ').trim().split(/\s+/);
+    return parts.length >= 2 ? (parts[0].slice(0, 2) + parts[parts.length - 1].slice(0, 1)).toUpperCase() : name.slice(0, 3).toUpperCase();
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---------- Compétences, faille principale, remédiation ---------- */
+  var SKILLS = { signe: 'Signe', modelisation: 'Modélisation', unite: 'Unité', calcul: 'Calcul' };
+  var TIKZ_LINE = String.raw`\begin{tikzpicture}[scale=0.6]
+\draw[->] (-6.5,0)--(6.5,0);
+\foreach \x in {-6,...,6} {\draw (\x,.1)--(\x,-.1) node[below]{\small\x};}
+\draw[->,thick] (-5,.5) to[bend left] node[above]{$+8$} (3,.5);
+\end{tikzpicture}`;
+  var REMED = {
+    signe: { t: 'Signes des nombres relatifs', tikz: TIKZ_LINE, steps: ['Soustraire un nombre, c’est ajouter son opposé.', 'Placer −5 et +3 sur une droite graduée et lire le déplacement.', 'Flash : (−4) + 7 ; 3 − (−2) ; (−6) − (−6).'] },
+    modelisation: { t: 'Traduire une situation en calcul', tikz: TIKZ_LINE, steps: ['Souligner les données et la question posée.', 'Représenter la situation (schéma ou droite graduée).', 'Écrire le calcul, puis la phrase-réponse avec l’unité.'] },
+    unite: { t: 'Unités et conversions', steps: ['Compléter le tableau de conversion km, hm, dam, m, dm, cm, mm.', 'Écrire l’unité à chaque ligne de calcul.', 'Flash : 2,5 m = … cm ; 340 cm = … m ; 0,6 km = … m.'],
+      tikz: String.raw`\begin{tikzpicture}
+\foreach \u [count=\i from 0] in {km,hm,dam,m,dm,cm,mm} {\draw (\i,0) rectangle (\i+1,.8); \node at (\i+.5,.4) {\u};}
+\end{tikzpicture}` },
+    calcul: { t: 'Priorités opératoires', steps: ['La multiplication et la division passent avant + et −.', 'Entourer la première opération à effectuer.', 'Flash : 12 − 7 × 2 ; (12 − 7) × 2 ; 3 + 4 × 5.'],
+      tikz: String.raw`\begin{tikzpicture}
+\node (a) at (0,0) {$12-7\times 2$};
+\node (b) at (0,-1) {$12-14$};
+\node (c) at (0,-2) {$-2$};
+\draw[->] (a)--(b) node[midway,right]{\small $\times$ d'abord};
+\draw[->] (b)--(c);
+\end{tikzpicture}` }
+  };
+
+  function inferSkill(q) {
+    if (q.skill && SKILLS[q.skill]) return q.skill;
+    var s = q.text || '';
+    if (/\b(cm|km|kg|mm|dm|min)\b|unité/i.test(s)) return 'unite';
+    if (/situation|problème|variation|passe de|modélis/i.test(s)) return 'modelisation';
+    if (/-\s?\d|−|signe|négatif|opposé/i.test(s)) return 'signe';
+    return 'calcul';
+  }
+
+  /* Score + faille principale (compétence avec le plus d'erreurs ; égalité : ordre signe > modélisation > unité > calcul) */
+  function analyze(qs) {
+    var by = {}, missed = 0, k, main = null;
+    for (k in SKILLS) by[k] = { ok: 0, ko: 0 };
+    qs.forEach(function (q) {
+      var s = inferSkill(q);
+      if (q.selected === q.correctIndex) by[s].ok++; else { by[s].ko++; missed++; }
+    });
+    for (k in SKILLS) { if (by[k].ko > 0 && (!main || by[k].ko > by[main].ko)) main = k; }
+    return { by: by, main: main, missed: missed };
+  }
+
+  function tex(s) {
+    return String(s).replace(/[\\{}$&#_%^~]/g, function (c) {
+      return c === '\\' ? '\\textbackslash{}' : c === '~' ? '\\textasciitilde{}' : c === '^' ? '\\textasciicircum{}' : '\\' + c;
+    }).replace(/×/g, function () { return '$\\times$'; })
+      .replace(/[−–—]/g, '-').replace(/[’‘]/g, "'");
+  }
+
+  function buildLatex(group, test, skill) {
+    var r = REMED[skill];
+    var L = ['\\documentclass[a4paper,11pt]{article}', '\\usepackage[utf8]{inputenc}', '\\usepackage[T1]{fontenc}', '\\usepackage[french]{babel}',
+      '\\usepackage{tikz}', '\\usepackage[margin=1.8cm]{geometry}', '\\pagestyle{empty}', '\\begin{document}',
+      '\\section*{Remédiation : ' + tex(r.t) + '}', '\\textit{' + tex(group.name) + ' --- ' + tex(test.title) + '}\\par\\medskip',
+      '\\textbf{À retenir.}', '\\begin{enumerate}'];
+    r.steps.forEach(function (s) { L.push('\\item ' + tex(s)); });
+    L.push('\\end{enumerate}', '\\begin{center}', r.tikz, '\\end{center}', '\\end{document}');
+    return L.join('\n');
+  }
+
+  function copyText(txt, done) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta); done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { done(true); }, fallback);
+    } else { fallback(); }
+  }
+
+  /* ---------- Données ---------- */
+  function mq(id, text, options, correctIndex, selected, note, skill) {
+    var q = { id: id, text: text, options: options, correctIndex: correctIndex, selected: selected, note: note || '' };
+    if (skill) q.skill = skill;
+    return q;
+  }
+
+  function expressQuestions() {
+    var n = Date.now();
+    return [
+      mq('eq1_' + n, 'Calculer : (−5) + 3', ['−8', '−2', '2', '8'], 1, null, '', 'signe'),
+      mq('eq2_' + n, 'Calculer : 4 − (−6)', ['−2', '10', '2', '−10'], 1, null, '', 'signe'),
+      mq('eq3_' + n, 'La température passe de −5 °C à +3 °C. Quelle est la variation ?', ['−2 °C', '+8 °C', '−8 °C', '+2 °C'], 1, null, '', 'modelisation'),
+      mq('eq4_' + n, 'Un fil de 2,5 m est coupé en morceaux de 50 cm. Combien de morceaux ?', ['5', '50', '0,5', '500'], 0, null, '', 'unite'),
+      mq('eq5_' + n, 'Calculer : 12 − 7 × 2', ['10', '−2', '2', '24'], 1, null, '', 'calcul')
+    ];
+  }
+
+  function defaultState() {
+    return {
+      wifi: true,
+      theme: 'light',
+      systemMessages: [{ dir: 'in', text: 'StudioOS • Teacher Studio prêt.\nCommandes rapides :\n/wifi  •  /brightness  •  /battery\n/status  •  /reset', time: formatTime() }],
+      groups: [
+        { id: '1ac-g1', name: '1AC — Groupe 1', initials: '1A1', tests: [
+          { id: 't1', title: 'Calcul algébrique', status: 'done', date: '12/10/2026', note: 'Maîtrise : 67%', student: 'Session classe', score: 2, total: 3, questions: [
+            mq('q1', 'Calculer la valeur de 2x + 5 pour x = 3 :', ['9', '10', '11', '13'], 2, 2, 'Bien maîtrisé'),
+            mq('q2', 'Simplifier l’expression : 4x + 3y - x + y', ['3x + 4y', '5x + 4y', '3x + 2y', '4x + 3y'], 0, 0),
+            mq('q3', 'Développer : 3(x - 2)', ['3x - 2', '3x - 6', 'x - 6', '3x + 6'], 1, 0, 'Oubli de distribuer 3 sur -2')] },
+          { id: 't2', title: 'Équations & inéquations', status: 'todo', date: 'À planifier', note: 'Diagnostic avant chapitre', student: '', questions: [
+            mq('q4', 'Résoudre dans R : x + 7 = 12', ['x = 5', 'x = 19', 'x = -5', 'x = 6'], 0, null),
+            mq('q5', 'Résoudre : 2x = 14', ['x = 12', 'x = 7', 'x = 28', 'x = 6'], 1, null),
+            mq('q6', 'Quelle valeur vérifie x - 3 > 2 ?', ['x = 4', 'x = 5', 'x = 7', 'x = 2'], 2, null)] }
+        ] },
+        { id: '2ac-g1', name: '2AC — Groupe 1', initials: '2A1', tests: [
+          { id: 't3', title: 'Calcul algébrique', status: 'done', date: '18/10/2026', note: 'Maîtrise : 100%', student: 'Amine', score: 2, total: 2, questions: [
+            mq('q7', 'Réduire : 5x - 2x + 4', ['3x + 4', '7x + 4', '3x - 4', '7x'], 0, 0),
+            mq('q8', 'Calculer x² pour x = -3 :', ['-9', '9', '-6', '6'], 1, 1)] },
+          { id: 't4', title: 'Géométrie plane', status: 'todo', date: 'À faire cette semaine', note: 'Fiche LaTeX/TikZ prête', student: '', questions: [
+            mq('q9', 'La somme des mesures des angles d’un triangle est :', ['90°', '180°', '270°', '360°'], 1, null),
+            mq('q10', 'Un triangle ayant deux côtés de même longueur est :', ['Rectangle', 'Isocèle', 'Équilatéral', 'Scalène'], 1, null)] }
+        ] },
+        { id: '3ac-g1', name: '3AC — Groupe 1', initials: '3A1', tests: [
+          { id: 't5', title: 'Fonctions linéaires', status: 'done', date: '16/11/2026', note: 'Maîtrise : 67%', student: 'Salma', score: 2, total: 3, questions: [
+            mq('q11', 'Soit f(x) = 3x. Calculer f(4) :', ['7', '12', '1', '16'], 1, 1),
+            mq('q12', 'La représentation graphique d’une fonction linéaire passe par :', ['(1, 0)', '(0, 1)', '(0, 0)', '(1, 1)'], 2, 2),
+            mq('q13', 'Si f(2) = 10, le coefficient de la fonction linéaire f est :', ['2', '5', '8', '20'], 1, 0, 'Revoir a = f(x)/x')] },
+          { id: 't6', title: 'Équations & inéquations', status: 'todo', date: 'À programmer', note: 'Évaluation différenciée A/B', student: '', questions: [
+            mq('q14', 'Résoudre : 3x - 5 = 10', ['x = 5', 'x = 3', 'x = 15', 'x = -5'], 0, null),
+            mq('q15', 'L’équation x² = 9 admet dans R :', ['Une solution (3)', 'Deux solutions (-3 et 3)', 'Aucune solution', 'Une solution (-3)'], 1, null)] }
+        ] },
+        { id: '1bac-g1', name: '1ère Bac Sc — Groupe 1', initials: '1B1', tests: [
+          { id: 't7', title: 'Fonctions linéaires', status: 'done', date: '08/10/2026', note: 'Maîtrise : 100%', student: 'Youssef', score: 2, total: 2, questions: [
+            mq('q16', 'Si f(x) = -2x, alors f est :', ['Croissante', 'Décroissante', 'Constante', 'Nulle'], 1, 1),
+            mq('q17', 'Calculer l’antécédent de 8 par f(x) = 4x :', ['2', '32', '4', '-2'], 0, 0)] },
+          { id: 't8', title: 'Géométrie plane', status: 'todo', date: 'Prochain cours', note: 'Vérifier lecture graphique', student: '', questions: [
+            mq('q18', 'Dans le plan muni d’un repère, le milieu de A(2,4) et B(6,2) est :', ['(4, 3)', '(8, 6)', '(2, 1)', '(4, 6)'], 0, null),
+            mq('q19', 'Deux vecteurs u(x,y) et v(x\',y\') sont colinéaires si :', ['xx\' + yy\' = 0', 'xy\' - x\'y = 0', 'x + y = x\' + y\'', 'x = y'], 1, null)] }
+        ] }
+      ]
+    };
+  }
+
+  function loadState() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      var parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.groups)) return defaultState();
+      if (!Array.isArray(parsed.systemMessages)) parsed.systemMessages = defaultState().systemMessages;
+      parsed.systemMessages.forEach(function (m) { m.text = String(m.text).replace(/MsgOS • Edu OS/g, 'StudioOS • Teacher Studio'); });
+      return parsed;
+    } catch (e) { return defaultState(); }
+  }
+
+  function saveState() { try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+
+  var state = loadState();
+  var activeGroupId = null, activeTestId = null, currentQIndex = 0, activeFilter = 'all';
+  var batteryInfo = { level: 84, charging: false, simulated: true };
+  var toastTimer = null, timerId = null;
+
+  /* ---------- DOM ---------- */
+  function $(id) { return document.getElementById(id); }
+  var elStatusTime = $('status-time'), elStatusWifi = $('status-wifi'), elStatusBatteryPct = $('status-battery-pct');
+  var elMetaTheme = $('meta-theme-color'), elHeaderThemeLabel = $('header-theme-label');
+  var elScreenHome = $('screen-home'), elScreenSystem = $('screen-system'), elScreenGroup = $('screen-group');
+  var elScreenRunner = $('screen-runner'), elScreenSummary = $('screen-summary');
+  var elThreadList = $('thread-list'), elSystemMessages = $('system-messages'), elSystemForm = $('system-form'), elSystemInput = $('system-input');
+  var elGroupTitle = $('group-title'), elGroupStats = $('group-stats'), elToast = $('toast');
+  var elTestList = $('test-list'), elTestForm = $('test-form'), elTestInput = $('test-input');
+  var elGroupModal = $('group-modal'), elNewGroupName = $('new-group-name');
+  var elRunnerTitle = $('runner-title'), elRunnerGroupName = $('runner-group-name'), elRunnerStudent = $('runner-student');
+  var elRunnerProgressText = $('runner-progress-text'), elRunnerAnsweredText = $('runner-answered-text'), elRunnerProgressFill = $('runner-progress-fill');
+  var elRunnerTimer = $('runner-timer'), elQPrompt = $('q-prompt'), elQOptions = $('q-options'), elQNote = $('q-note');
+  var elBtnPrevQ = $('btn-prev-q'), elBtnNextQ = $('btn-next-q'), elAddQForm = $('add-q-form');
+  var elCustomQText = $('custom-q-text'), elCustomQOpts = $('custom-q-opts');
+  var elSummaryTitle = $('summary-title'), elSummarySubtitle = $('summary-subtitle'), elSummaryBody = $('summary-body');
+
+  /* ---------- Thème & barre d'état ---------- */
+  function applyTheme() {
+    state.theme = 'light';
+    document.documentElement.setAttribute('data-theme', 'light');
+    elMetaTheme.setAttribute('content', THEME_META.light);
+    elHeaderThemeLabel.textContent = THEME_LABEL.light;
+  }
+  function updateStatusBar() {
+    elStatusTime.textContent = formatTime();
+    if (state.wifi) elStatusWifi.classList.remove('off'); else elStatusWifi.classList.add('off');
+    elStatusBatteryPct.textContent = batteryInfo.level + '%';
+  }
+  function initBattery() {
+    try {
+      if (navigator.getBattery) {
+        navigator.getBattery().then(function (bat) {
+          function sync() { batteryInfo.level = Math.round(bat.level * 100); batteryInfo.charging = !!bat.charging; batteryInfo.simulated = false; updateStatusBar(); }
+          sync(); bat.addEventListener('levelchange', sync); bat.addEventListener('chargingchange', sync);
+        }).catch(function () {});
       }
+    } catch (e) {}
+  }
 
-      function todayLabel() {
-        var d = new Date();
-        return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  function countGroupTests(group) {
+    var done = 0, todo = 0;
+    group.tests.forEach(function (t) { if (t.status === 'done') done++; else todo++; });
+    return { done: done, todo: todo, total: group.tests.length };
+  }
+
+  function showScreen(screenEl) {
+    [elScreenHome, elScreenSystem, elScreenGroup, elScreenRunner, elScreenSummary].forEach(function (s) { s.classList.remove('active'); });
+    screenEl.classList.add('active');
+    if (screenEl !== elScreenRunner && timerId) { clearInterval(timerId); timerId = null; }
+  }
+
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { elToast.classList.remove('show'); }, 1800);
+  }
+
+  function getGroup(id) { for (var i = 0; i < state.groups.length; i++) { if (state.groups[i].id === id) return state.groups[i]; } return null; }
+  function getTest(group, testId) {
+    if (!group) return null;
+    for (var i = 0; i < group.tests.length; i++) { if (group.tests[i].id === testId) return group.tests[i]; }
+    return null;
+  }
+  function ensureQuestions(test) {
+    if (!Array.isArray(test.questions) || test.questions.length === 0) test.questions = expressQuestions();
+    return test.questions;
+  }
+
+  /* ---------- Accueil ---------- */
+  function renderHome() {
+    elThreadList.innerHTML = '';
+    var sysBtn = document.createElement('button');
+    sysBtn.type = 'button';
+    sysBtn.className = 'thread-item pinned';
+    var lastSys = state.systemMessages.length ? state.systemMessages[state.systemMessages.length - 1].text.replace(/\n/g, ' ') : 'Commandes OS actives';
+    sysBtn.innerHTML = '<div class="avatar system">OS</div><div class="thread-body"><div class="thread-top"><div class="thread-name">System Control <span class="pin-badge">Pinned</span></div><span class="status-dot"></span></div><div class="thread-preview"></div></div>';
+    sysBtn.querySelector('.thread-preview').textContent = lastSys;
+    sysBtn.addEventListener('click', openSystem);
+    elThreadList.appendChild(sysBtn);
+
+    var divider = document.createElement('div');
+    divider.className = 'section-divider';
+    divider.textContent = 'Groupes • Diagnostics 5 min';
+    elThreadList.appendChild(divider);
+
+    state.groups.forEach(function (g) {
+      var counts = countGroupTests(g);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'thread-item';
+      btn.innerHTML = '<div class="avatar"></div><div class="thread-body"><div class="thread-top"><div class="thread-name"></div><span class="status-dot"></span></div><div class="count-row"><span class="mini-badge done"></span><span class="mini-badge todo"></span></div></div>';
+      btn.querySelector('.avatar').textContent = g.initials || makeInitials(g.name);
+      btn.querySelector('.thread-name').textContent = g.name;
+      var dot = btn.querySelector('.status-dot');
+      if (counts.todo > 0) dot.classList.add('pending');
+      dot.title = counts.todo > 0 ? 'Tests à faire' : 'Tout est fait';
+      btn.querySelector('.mini-badge.done').textContent = '✓ ' + counts.done + ' fait' + (counts.done > 1 ? 's' : '');
+      btn.querySelector('.mini-badge.todo').textContent = '● ' + counts.todo + ' à faire';
+      btn.addEventListener('click', function () { openGroup(g.id); });
+      elThreadList.appendChild(btn);
+    });
+  }
+
+  /* ---------- System Control ---------- */
+  function renderSystemMessages() {
+    elSystemMessages.innerHTML = '';
+    state.systemMessages.forEach(function (m) {
+      var bubble = document.createElement('div');
+      bubble.className = 'msg ' + m.dir;
+      bubble.textContent = m.text;
+      var tm = document.createElement('span');
+      tm.className = 'msg-time';
+      tm.textContent = m.time;
+      bubble.appendChild(tm);
+      elSystemMessages.appendChild(bubble);
+    });
+    elSystemMessages.scrollTop = elSystemMessages.scrollHeight;
+  }
+  function addSystemMessage(dir, text) {
+    state.systemMessages.push({ dir: dir, text: text, time: formatTime() });
+    saveState();
+    renderSystemMessages();
+  }
+  function getMemoryReport() {
+    try {
+      if (window.performance && performance.memory && performance.memory.usedJSHeapSize) {
+        return (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB / ' + (performance.memory.jsHeapSizeLimit / 1048576).toFixed(0) + ' MB';
       }
-
-      function makeInitials(name) {
-        var parts = name.replace(/[—-]/g, ' ').trim().split(/\s+/);
-        if (parts.length >= 2) {
-          return (parts[0].slice(0, 2) + parts[parts.length - 1].slice(0, 1)).toUpperCase();
-        }
-        return name.slice(0, 3).toUpperCase();
-      }
-
-      function defaultState() {
-        return {
-          wifi: true,
-          theme: 'light',
-          systemMessages: [
-            {
-              dir: 'in',
-              text: 'MsgOS • Edu OS prêt.\nCommandes rapides :\n/wifi  •  /brightness  •  /battery\n/status  •  /reset',
-              time: formatTime()
-            }
-          ],
-          groups: [
-            {
-              id: '1ac-g1',
-              name: '1AC — Groupe 1',
-              initials: '1A1',
-              tests: [
-                {
-                  id: 't1',
-                  title: 'Calcul algébrique',
-                  status: 'done',
-                  date: '12/10/2026',
-                  note: 'Maîtrise : 67%',
-                  student: 'Session classe',
-                  score: 2,
-                  total: 3,
-                  questions: [
-                    { id: 'q1', text: 'Calculer la valeur de 2x + 5 pour x = 3 :', options: ['9', '10', '11', '13'], correctIndex: 2, selected: 2, note: 'Bien maîtrisé' },
-                    { id: 'q2', text: 'Simplifier l’expression : 4x + 3y - x + y', options: ['3x + 4y', '5x + 4y', '3x + 2y', '4x + 3y'], correctIndex: 0, selected: 0, note: '' },
-                    { id: 'q3', text: 'Développer : 3(x - 2)', options: ['3x - 2', '3x - 6', 'x - 6', '3x + 6'], correctIndex: 1, selected: 0, note: 'Oubli de distribuer 3 sur -2' }
-                  ]
-                },
-                {
-                  id: 't2',
-                  title: 'Équations & inéquations',
-                  status: 'todo',
-                  date: 'À planifier',
-                  note: 'Diagnostic avant chapitre',
-                  student: '',
-                  questions: [
-                    { id: 'q4', text: 'Résoudre dans R : x + 7 = 12', options: ['x = 5', 'x = 19', 'x = -5', 'x = 6'], correctIndex: 0, selected: null, note: '' },
-                    { id: 'q5', text: 'Résoudre : 2x = 14', options: ['x = 12', 'x = 7', 'x = 28', 'x = 6'], correctIndex: 1, selected: null, note: '' },
-                    { id: 'q6', text: 'Quelle valeur vérifie x - 3 > 2 ?', options: ['x = 4', 'x = 5', 'x = 7', 'x = 2'], correctIndex: 2, selected: null, note: '' }
-                  ]
-                }
-              ]
-            },
-            {
-              id: '2ac-g1',
-              name: '2AC — Groupe 1',
-              initials: '2A1',
-              tests: [
-                {
-                  id: 't3',
-                  title: 'Calcul algébrique',
-                  status: 'done',
-                  date: '18/10/2026',
-                  note: 'Maîtrise : 100%',
-                  student: 'Amine',
-                  score: 2,
-                  total: 2,
-                  questions: [
-                    { id: 'q7', text: 'Réduire : 5x - 2x + 4', options: ['3x + 4', '7x + 4', '3x - 4', '7x'], correctIndex: 0, selected: 0, note: '' },
-                    { id: 'q8', text: 'Calculer x² pour x = -3 :', options: ['-9', '9', '-6', '6'], correctIndex: 1, selected: 1, note: '' }
-                  ]
-                },
-                {
-                  id: 't4',
-                  title: 'Géométrie plane',
-                  status: 'todo',
-                  date: 'À faire cette semaine',
-                  note: 'Fiche LaTeX/TikZ prête',
-                  student: '',
-                  questions: [
-                    { id: 'q9', text: 'La somme des mesures des angles d’un triangle est :', options: ['90°', '180°', '270°', '360°'], correctIndex: 1, selected: null, note: '' },
-                    { id: 'q10', text: 'Un triangle ayant deux côtés de même longueur est :', options: ['Rectangle', 'Isocèle', 'Équilatéral', 'Scalène'], correctIndex: 1, selected: null, note: '' }
-                  ]
-                }
-              ]
-            },
-            {
-              id: '3ac-g1',
-              name: '3AC — Groupe 1',
-              initials: '3A1',
-              tests: [
-                {
-                  id: 't5',
-                  title: 'Fonctions linéaires',
-                  status: 'done',
-                  date: '16/11/2026',
-                  note: 'Maîtrise : 67%',
-                  student: 'Salma',
-                  score: 2,
-                  total: 3,
-                  questions: [
-                    { id: 'q11', text: 'Soit f(x) = 3x. Calculer f(4) :', options: ['7', '12', '1', '16'], correctIndex: 1, selected: 1, note: '' },
-                    { id: 'q12', text: 'La représentation graphique d’une fonction linéaire passe par :', options: ['(1, 0)', '(0, 1)', '(0, 0)', '(1, 1)'], correctIndex: 2, selected: 2, note: '' },
-                    { id: 'q13', text: 'Si f(2) = 10, le coefficient de la fonction linéaire f est :', options: ['2', '5', '8', '20'], correctIndex: 1, selected: 0, note: 'Revoir a = f(x)/x' }
-                  ]
-                },
-                {
-                  id: 't6',
-                  title: 'Équations & inéquations',
-                  status: 'todo',
-                  date: 'À programmer',
-                  note: 'Évaluation différenciée A/B',
-                  student: '',
-                  questions: [
-                    { id: 'q14', text: 'Résoudre : 3x - 5 = 10', options: ['x = 5', 'x = 3', 'x = 15', 'x = -5'], correctIndex: 0, selected: null, note: '' },
-                    { id: 'q15', text: 'L’équation x² = 9 admet dans R :', options: ['Une solution (3)', 'Deux solutions (-3 et 3)', 'Aucune solution', 'Une solution (-3)'], correctIndex: 1, selected: null, note: '' }
-                  ]
-                }
-              ]
-            },
-            {
-              id: '1bac-g1',
-              name: '1ère Bac Sc — Groupe 1',
-              initials: '1B1',
-              tests: [
-                {
-                  id: 't7',
-                  title: 'Fonctions linéaires',
-                  status: 'done',
-                  date: '08/10/2026',
-                  note: 'Maîtrise : 100%',
-                  student: 'Youssef',
-                  score: 2,
-                  total: 2,
-                  questions: [
-                    { id: 'q16', text: 'Si f(x) = -2x, alors f est :', options: ['Croissante', 'Décroissante', 'Constante', 'Nulle'], correctIndex: 1, selected: 1, note: '' },
-                    { id: 'q17', text: 'Calculer l’antécédent de 8 par f(x) = 4x :', options: ['2', '32', '4', '-2'], correctIndex: 0, selected: 0, note: '' }
-                  ]
-                },
-                {
-                  id: 't8',
-                  title: 'Géométrie plane',
-                  status: 'todo',
-                  date: 'Prochain cours',
-                  note: 'Vérifier lecture graphique',
-                  student: '',
-                  questions: [
-                    { id: 'q18', text: 'Dans le plan muni d’un repère, le milieu de A(2,4) et B(6,2) est :', options: ['(4, 3)', '(8, 6)', '(2, 1)', '(4, 6)'], correctIndex: 0, selected: null, note: '' },
-                    { id: 'q19', text: 'Deux vecteurs u(x,y) et v(x\',y\') sont colinéaires si :', options: ['xx\' + yy\' = 0', 'xy\' - x\'y = 0', 'x + y = x\' + y\'', 'x = y'], correctIndex: 1, selected: null, note: '' }
-                  ]
-                }
-              ]
-            }
-          ]
-        };
-      }
-
-      // Safe localStorage helpers
-      function loadState() {
-        try {
-          var raw = window.localStorage.getItem(STORAGE_KEY);
-          if (!raw) return defaultState();
-          var parsed = JSON.parse(raw);
-          if (!parsed || !Array.isArray(parsed.groups)) return defaultState();
-          return parsed;
-        } catch (e) {
-          return defaultState();
-        }
-      }
-
-      function saveState() {
-        try {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) {}
-      }
-
-      var state = loadState();
-      var activeGroupId = null;
-      var activeTestId = null;
-      var currentQIndex = 0;
-      var activeFilter = 'all';
-      var newTestStatus = 'todo';
-      var batteryInfo = { level: 84, charging: false, simulated: true };
-      var toastTimer = null;
-
-      // DOM elements
-      var elStatusTime = document.getElementById('status-time');
-      var elStatusWifi = document.getElementById('status-wifi');
-      var elStatusBatteryPct = document.getElementById('status-battery-pct');
-      var elMetaTheme = document.getElementById('meta-theme-color');
-      var elHeaderThemeLabel = document.getElementById('header-theme-label');
-
-      var elScreenHome = document.getElementById('screen-home');
-      var elScreenSystem = document.getElementById('screen-system');
-      var elScreenGroup = document.getElementById('screen-group');
-      var elScreenRunner = document.getElementById('screen-runner');
-      var elScreenSummary = document.getElementById('screen-summary');
-      var elThreadList = document.getElementById('thread-list');
-      var elSystemMessages = document.getElementById('system-messages');
-      var elSystemForm = document.getElementById('system-form');
-      var elSystemInput = document.getElementById('system-input');
-      var elGroupTitle = document.getElementById('group-title');
-      var elToast = document.getElementById('toast');
-      var elGroupStats = document.getElementById('group-stats');
-      var elTestList = document.getElementById('test-list');
-      var elTestForm = document.getElementById('test-form');
-      var elTestInput = document.getElementById('test-input');
-      var elChoiceTodo = document.getElementById('choice-todo');
-      var elChoiceDone = document.getElementById('choice-done');
-
-      var elGroupModal = document.getElementById('group-modal');
-      var elNewGroupName = document.getElementById('new-group-name');
-
-      // Theme & Status Bar
-      function applyTheme() {
-        state.theme = 'light';
-        document.documentElement.setAttribute('data-theme', 'light');
-        elMetaTheme.setAttribute('content', THEME_META.light);
-        elHeaderThemeLabel.textContent = THEME_LABEL.light;
-      }
-
-      function updateStatusBar() {
-        elStatusTime.textContent = formatTime();
-        if (state.wifi) {
-          elStatusWifi.classList.remove('off');
-        } else {
-          elStatusWifi.classList.add('off');
-        }
-        elStatusBatteryPct.textContent = batteryInfo.level + '%';
-      }
-
-      function initBattery() {
-        try {
-          if (navigator.getBattery) {
-            navigator.getBattery().then(function (bat) {
-              function sync() {
-                batteryInfo.level = Math.round(bat.level * 100);
-                batteryInfo.charging = !!bat.charging;
-                batteryInfo.simulated = false;
-                updateStatusBar();
-              }
-              sync();
-              bat.addEventListener('levelchange', sync);
-              bat.addEventListener('chargingchange', sync);
-            }).catch(function () {});
-          }
-        } catch (e) {}
-      }
-
-      function countGroupTests(group) {
-        var done = 0;
-        var todo = 0;
-        for (var i = 0; i < group.tests.length; i++) {
-          if (group.tests[i].status === 'done') done++;
-          else todo++;
-        }
-        return { done: done, todo: todo, total: group.tests.length };
-      }
-
-      function showScreen(screenEl) {
-        elScreenHome.classList.remove('active');
-        elScreenSystem.classList.remove('active');
-        elScreenGroup.classList.remove('active');
-        elScreenRunner.classList.remove('active');
-        elScreenSummary.classList.remove('active');
-        screenEl.classList.add('active');
-      }
-
-      function showToast(msg) {
-        elToast.textContent = msg;
-        elToast.classList.add('show');
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () {
-          elToast.classList.remove('show');
-        }, 1800);
-      }
-
-      function getTest(group, testId) {
-        if (!group) return null;
-        for (var i = 0; i < group.tests.length; i++) {
-          if (group.tests[i].id === testId) return group.tests[i];
-        }
-        return null;
-      }
-
-      function ensureQuestions(test) {
-        if (!Array.isArray(test.questions) || test.questions.length === 0) {
-          test.questions = [
-            { id: 'dq1_' + Date.now(), text: 'Calculer la valeur de 2x + 3 pour x = 4 :', options: ['9', '11', '12', '14'], correctIndex: 1, selected: null, note: '' },
-            { id: 'dq2_' + Date.now(), text: 'Résoudre l’équation : x - 5 = 7', options: ['x = 2', 'x = 12', 'x = -2', 'x = 11'], correctIndex: 1, selected: null, note: '' },
-            { id: 'dq3_' + Date.now(), text: 'Simplifier : 3x + 2y - x + y', options: ['2x + 3y', '4x + 3y', '2x + y', '3x + 3y'], correctIndex: 0, selected: null, note: '' }
-          ];
-        }
-        return test.questions;
-      }
-
-      // Render Home Screen
-      function renderHome() {
-        elThreadList.innerHTML = '';
-
-        // 1. Pinned System Control Bot
-        var sysBtn = document.createElement('button');
-        sysBtn.type = 'button';
-        sysBtn.className = 'thread-item pinned';
-        var lastSys = state.systemMessages.length
-          ? state.systemMessages[state.systemMessages.length - 1].text.replace(/\n/g, ' ')
-          : 'Commandes OS actives';
-
-        sysBtn.innerHTML =
-          '<div class="avatar system">OS</div>' +
-          '<div class="thread-body">' +
-            '<div class="thread-top">' +
-              '<div class="thread-name">System Control <span class="pin-badge">Pinned</span></div>' +
-              '<span class="status-dot"></span>' +
-            '</div>' +
-            '<div class="thread-preview"></div>' +
-          '</div>';
-        sysBtn.querySelector('.thread-preview').textContent = lastSys;
-        sysBtn.addEventListener('click', openSystem);
-        elThreadList.appendChild(sysBtn);
-
-        // 2. Section Divider
-        var divider = document.createElement('div');
-        divider.className = 'section-divider';
-        divider.textContent = 'Groupes • Tests diagnostiques';
-        elThreadList.appendChild(divider);
-
-        // 3. Class Groups
-        for (var i = 0; i < state.groups.length; i++) {
-          var g = state.groups[i];
-          var counts = countGroupTests(g);
-
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'thread-item';
-
-          var avatar = document.createElement('div');
-          avatar.className = 'avatar';
-          avatar.textContent = g.initials || makeInitials(g.name);
-
-          var body = document.createElement('div');
-          body.className = 'thread-body';
-
-          var top = document.createElement('div');
-          top.className = 'thread-top';
-
-          var name = document.createElement('div');
-          name.className = 'thread-name';
-          name.textContent = g.name;
-
-          var dot = document.createElement('span');
-          dot.className = 'status-dot' + (counts.todo > 0 ? ' pending' : '');
-          dot.title = counts.todo > 0 ? 'Tests à faire' : 'Tout est fait';
-
-          top.appendChild(name);
-          top.appendChild(dot);
-
-          var countRow = document.createElement('div');
-          countRow.className = 'count-row';
-
-          var doneBadge = document.createElement('span');
-          doneBadge.className = 'mini-badge done';
-          doneBadge.textContent = '✓ ' + counts.done + ' fait' + (counts.done > 1 ? 's' : '');
-
-          var todoBadge = document.createElement('span');
-          todoBadge.className = 'mini-badge todo';
-          todoBadge.textContent = '● ' + counts.todo + ' à faire';
-
-          countRow.appendChild(doneBadge);
-          countRow.appendChild(todoBadge);
-
-          body.appendChild(top);
-          body.appendChild(countRow);
-
-          btn.appendChild(avatar);
-          btn.appendChild(body);
-
-          (function (groupId) {
-            btn.addEventListener('click', function () {
-              openGroup(groupId);
-            });
-          })(g.id);
-
-          elThreadList.appendChild(btn);
-        }
-      }
-
-      // System Control View
-      function renderSystemMessages() {
-        elSystemMessages.innerHTML = '';
-        for (var i = 0; i < state.systemMessages.length; i++) {
-          var m = state.systemMessages[i];
-          var bubble = document.createElement('div');
-          bubble.className = 'msg ' + m.dir;
-          bubble.textContent = m.text;
-          var tm = document.createElement('span');
-          tm.className = 'msg-time';
-          tm.textContent = m.time;
-          bubble.appendChild(tm);
-          elSystemMessages.appendChild(bubble);
-        }
-        elSystemMessages.scrollTop = elSystemMessages.scrollHeight;
-      }
-
-      function addSystemMessage(dir, text) {
-        state.systemMessages.push({ dir: dir, text: text, time: formatTime() });
-        saveState();
-        renderSystemMessages();
-      }
-
-      function getMemoryReport() {
-        try {
-          if (window.performance && performance.memory && performance.memory.usedJSHeapSize) {
-            var used = (performance.memory.usedJSHeapSize / 1048576).toFixed(1);
-            var limit = (performance.memory.jsHeapSizeLimit / 1048576).toFixed(0);
-            return used + ' MB / ' + limit + ' MB';
-          }
-        } catch (e) {}
-        return '~1.4 MB (mode léger)';
-      }
-
-      function getUptime() {
-        var secs = Math.floor((Date.now() - BOOT_TIME) / 1000);
-        return Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
-      }
-
-      function handleCommand(raw) {
-        var cmd = raw.trim().toLowerCase();
-        if (!cmd) return;
-        addSystemMessage('out', raw.trim());
-        elSystemInput.value = '';
-
-        if (cmd === '/wifi') {
-          state.wifi = !state.wifi;
-          saveState();
-          updateStatusBar();
-          addSystemMessage('in', 'Wi-Fi : ' + (state.wifi ? 'ON (connecté)' : 'OFF (hors-ligne)'));
-        } else if (cmd === '/brightness') {
-          applyTheme('light');
-          saveState();
-          addSystemMessage('in', 'Affichage verrouillé : BLANC & BLEU (#FFFFFF / #2563EB)');
-        } else if (cmd === '/battery') {
-          addSystemMessage('in', 'Batterie : ' + batteryInfo.level + '%' + (batteryInfo.charging ? ' (en charge)' : '') + (batteryInfo.simulated ? ' (simulé)' : ''));
-        } else if (cmd === '/status') {
-          addSystemMessage('in', 'MsgOS Status\n• Uptime : ' + getUptime() + '\n• Mémoire : ' + getMemoryReport() + '\n• Groupes : ' + state.groups.length + '\n• Wi-Fi : ' + (state.wifi ? 'ON' : 'OFF'));
-        } else if (cmd === '/reset') {
-          try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-          state = defaultState();
-          applyTheme(state.theme);
-          updateStatusBar();
-          addSystemMessage('in', 'Données locales réinitialisées avec succès.');
-          renderHome();
-        } else {
-          addSystemMessage('in', 'Commande inconnue.\nEssayez : /wifi, /brightness, /battery, /status, /reset');
-        }
-      }
-
-      function openSystem() {
-        renderSystemMessages();
-        showScreen(elScreenSystem);
-      }
-
-      // Group View
-      function getGroup(id) {
-        for (var i = 0; i < state.groups.length; i++) {
-          if (state.groups[i].id === id) return state.groups[i];
-        }
-        return null;
-      }
-
-      function updateFilterTabs() {
-        var btns = document.querySelectorAll('.tab-btn');
-        for (var i = 0; i < btns.length; i++) {
-          if (btns[i].getAttribute('data-filter') === activeFilter) {
-            btns[i].classList.add('active');
-          } else {
-            btns[i].classList.remove('active');
-          }
-        }
-      }
-
-      function renderGroup() {
-        var group = getGroup(activeGroupId);
-        if (!group) return;
-
-        var counts = countGroupTests(group);
-        elGroupTitle.textContent = group.name;
-        elGroupStats.innerHTML =
-          '<span class="ok">Faits : ' + counts.done + '</span> | <span class="warn">À faire : ' + counts.todo + '</span>';
-
-        updateFilterTabs();
-        elTestList.innerHTML = '';
-
-        var filtered = [];
-        for (var i = 0; i < group.tests.length; i++) {
-          var t = group.tests[i];
-          if (activeFilter === 'all' || t.status === activeFilter) {
-            filtered.push(t);
-          }
-        }
-
-        if (!filtered.length) {
-          var empty = document.createElement('div');
-          empty.className = 'empty-state';
-          empty.textContent = 'Aucun test diagnostique dans cette catégorie.';
-          elTestList.appendChild(empty);
-          return;
-        }
-
-        for (var j = 0; j < filtered.length; j++) {
-          var test = filtered[j];
-          var isDone = test.status === 'done';
-
-          var card = document.createElement('div');
-          card.className = 'test-card ' + (isDone ? 'done' : 'todo');
-
-          var top = document.createElement('div');
-          top.className = 'test-card-top';
-
-          var title = document.createElement('div');
-          title.className = 'test-title';
-          title.textContent = test.title;
-
-          var badge = document.createElement('span');
-          badge.className = 'test-badge ' + (isDone ? 'done' : 'todo');
-          badge.textContent = isDone ? '✓ Fait' : '● À faire';
-
-          top.appendChild(title);
-          top.appendChild(badge);
-
-          var meta = document.createElement('div');
-          meta.className = 'test-meta';
-          var dateSpan = document.createElement('span');
-          dateSpan.textContent = test.date || (isDone ? todayLabel() : 'À planifier');
-          var noteSpan = document.createElement('span');
-          noteSpan.textContent = test.note || '';
-          meta.appendChild(dateSpan);
-          meta.appendChild(noteSpan);
-
-          var actions = document.createElement('div');
-          actions.className = 'test-actions';
-
-          var openBtn = document.createElement('button');
-          openBtn.type = 'button';
-          openBtn.className = 'toggle-btn ' + (isDone ? 'mark-todo' : 'mark-done');
-          openBtn.textContent = isDone ? 'Voir / Modifier' : 'Démarrer →';
-
-          var toggleBtn = document.createElement('button');
-          toggleBtn.type = 'button';
-          toggleBtn.className = 'toggle-btn mark-todo';
-          toggleBtn.textContent = isDone ? 'À faire' : '✓ Fait';
-
-          (function (testObj) {
-            openBtn.addEventListener('click', function () {
-              if (testObj.status === 'done' && typeof testObj.score === 'number') {
-                openSummary(testObj.id);
-              } else {
-                openRunner(testObj.id);
-              }
-            });
-            card.addEventListener('click', function (ev) {
-              if (ev.target === toggleBtn || ev.target === openBtn) return;
-              if (testObj.status === 'done' && typeof testObj.score === 'number') {
-                openSummary(testObj.id);
-              } else {
-                openRunner(testObj.id);
-              }
-            });
-            toggleBtn.addEventListener('click', function () {
-              if (testObj.status === 'done') {
-                testObj.status = 'todo';
-                testObj.date = 'Remis à faire';
-              } else {
-                testObj.status = 'done';
-                testObj.date = 'Fait le ' + todayLabel();
-              }
-              saveState();
-              renderGroup();
-            });
-          })(test);
-
-          actions.appendChild(openBtn);
-          actions.appendChild(toggleBtn);
-          card.appendChild(top);
-          card.appendChild(meta);
-          card.appendChild(actions);
-          elTestList.appendChild(card);
-        }
-      }
-
-      // =========================================
-      // SCREEN 3: INTERACTIVE TEST RUNNER
-      // =========================================
-      var elRunnerTitle = document.getElementById('runner-title');
-      var elRunnerGroupName = document.getElementById('runner-group-name');
-      var elRunnerStudent = document.getElementById('runner-student');
-      var elRunnerProgressText = document.getElementById('runner-progress-text');
-      var elRunnerAnsweredText = document.getElementById('runner-answered-text');
-      var elRunnerProgressFill = document.getElementById('runner-progress-fill');
-      var elQPrompt = document.getElementById('q-prompt');
-      var elQOptions = document.getElementById('q-options');
-      var elQNote = document.getElementById('q-note');
-      var elBtnPrevQ = document.getElementById('btn-prev-q');
-      var elBtnNextQ = document.getElementById('btn-next-q');
-      var elAddQForm = document.getElementById('add-q-form');
-      var elCustomQText = document.getElementById('custom-q-text');
-      var elCustomQOpts = document.getElementById('custom-q-opts');
-
-      function openRunner(testId) {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, testId);
-        if (!group || !test) return;
-        activeTestId = testId;
-        currentQIndex = 0;
-        ensureQuestions(test);
-        elRunnerStudent.value = test.student || '';
-        elAddQForm.classList.remove('open');
-        renderRunner();
-        showScreen(elScreenRunner);
-      }
-
-      function renderRunner() {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, activeTestId);
-        if (!group || !test) return;
-        var qs = ensureQuestions(test);
-        if (currentQIndex < 0) currentQIndex = 0;
-        if (currentQIndex >= qs.length) currentQIndex = qs.length - 1;
-        var q = qs[currentQIndex];
-
-        elRunnerTitle.textContent = test.title;
-        elRunnerGroupName.textContent = group.name;
-
-        var answered = 0;
-        for (var i = 0; i < qs.length; i++) {
-          if (qs[i].selected !== null && qs[i].selected !== undefined) answered++;
-        }
-
-        elRunnerProgressText.textContent = 'Question ' + (currentQIndex + 1) + ' / ' + qs.length;
-        elRunnerAnsweredText.textContent = answered + ' répondue' + (answered > 1 ? 's' : '');
-        elRunnerProgressFill.style.width = Math.round(((currentQIndex + 1) / qs.length) * 100) + '%';
-
-        elQPrompt.textContent = q.text;
-        elQOptions.innerHTML = '';
-
-        var letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-        for (var oi = 0; oi < q.options.length; oi++) {
-          var optBtn = document.createElement('button');
-          optBtn.type = 'button';
-          optBtn.className = 'option-btn' + (q.selected === oi ? ' selected' : '');
-
-          var letter = document.createElement('span');
-          letter.className = 'option-letter';
-          letter.textContent = letters[oi] || (oi + 1);
-
-          var label = document.createElement('span');
-          label.textContent = q.options[oi];
-
-          optBtn.appendChild(letter);
-          optBtn.appendChild(label);
-
-          (function (choiceIndex) {
-            optBtn.addEventListener('click', function () {
-              q.selected = choiceIndex;
-              test.student = elRunnerStudent.value.trim();
-              saveState();
-              renderRunner();
-            });
-          })(oi);
-
-          elQOptions.appendChild(optBtn);
-        }
-
-        elQNote.value = q.note || '';
-        elBtnPrevQ.disabled = currentQIndex === 0;
-        elBtnNextQ.disabled = currentQIndex >= qs.length - 1;
-      }
-
-      // =========================================
-      // SCREEN 4: SAVED RESULT / SUMMARY
-      // =========================================
-      var elSummaryTitle = document.getElementById('summary-title');
-      var elSummarySubtitle = document.getElementById('summary-subtitle');
-      var elSummaryBody = document.getElementById('summary-body');
-
-      function openSummary(testId) {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, testId);
-        if (!group || !test) return;
-        activeTestId = testId;
-        var qs = ensureQuestions(test);
-
-        var score = 0;
-        for (var i = 0; i < qs.length; i++) {
-          if (qs[i].selected === qs[i].correctIndex) score++;
-        }
-        var total = qs.length;
-        var pct = total > 0 ? Math.round((score / total) * 100) : 0;
-
-        elSummaryTitle.textContent = test.title;
-        elSummarySubtitle.textContent = group.name + (test.student ? ' • ' + test.student : '');
-        elSummaryBody.innerHTML = '';
-
-        var hero = document.createElement('div');
-        hero.className = 'summary-hero';
-        hero.innerHTML =
-          '<div class="summary-score">' + score + ' / ' + total + '</div>' +
-          '<div class="summary-badge ' + (pct >= 65 ? '' : 'warn') + '">' +
-            (pct >= 75 ? 'Maîtrise solide (' + pct + '%)' : pct >= 50 ? 'En cours d’acquisition (' + pct + '%)' : 'Remédiation prioritaire (' + pct + '%)') +
-          '</div>' +
-          '<div class="summary-meta">Sauvegardé le ' + (test.date || todayLabel()) + '</div>';
-        elSummaryBody.appendChild(hero);
-
-        for (var j = 0; j < qs.length; j++) {
-          var q = qs[j];
-          var isOk = q.selected === q.correctIndex;
-          var item = document.createElement('div');
-          item.className = 'summary-item ' + (isOk ? 'correct' : 'wrong');
-
-          var qt = document.createElement('div');
-          qt.className = 'summary-q';
-          qt.textContent = 'Q' + (j + 1) + ' : ' + q.text;
-
-          var qa = document.createElement('div');
-          qa.className = 'summary-a';
-          var chosenText = (q.selected !== null && q.selected !== undefined && q.options[q.selected] !== undefined)
-            ? q.options[q.selected]
-            : 'Non répondu';
-          var correctText = (q.options[q.correctIndex] !== undefined) ? q.options[q.correctIndex] : '';
-          qa.innerHTML = 'Réponse : <span class="' + (isOk ? 'ok' : 'warn') + '"></span>' +
-            (!isOk && correctText ? ' • Attendu : <span class="ok"></span>' : '');
-          qa.querySelector('span').textContent = chosenText;
-          if (!isOk && correctText) {
-            qa.querySelectorAll('span')[1].textContent = correctText;
-          }
-
-          item.appendChild(qt);
-          item.appendChild(qa);
-
-          if (q.note) {
-            var qn = document.createElement('div');
-            qn.className = 'summary-a';
-            qn.textContent = 'Note : ' + q.note;
-            item.appendChild(qn);
-          }
-
-          elSummaryBody.appendChild(item);
-        }
-
-        showScreen(elScreenSummary);
-      }
-
-      function createAndStartNewTest(customTitle) {
-        var group = getGroup(activeGroupId);
-        if (!group) return;
-        var title = (customTitle || '').trim() || ('Nouveau test #' + (group.tests.length + 1));
-        var newTest = {
-          id: 't_' + Date.now(),
-          title: title,
-          status: 'todo',
-          date: 'Démarré le ' + todayLabel(),
-          note: 'En cours',
-          student: '',
-          questions: [
-            { id: 'nq1_' + Date.now(), text: 'Calculer la valeur de 3x - 2 pour x = 4 :', options: ['8', '10', '12', '14'], correctIndex: 1, selected: null, note: '' },
-            { id: 'nq2_' + Date.now(), text: 'Résoudre dans R : x + 6 = 15', options: ['x = 9', 'x = 21', 'x = -9', 'x = 8'], correctIndex: 0, selected: null, note: '' },
-            { id: 'nq3_' + Date.now(), text: 'Développer : 2(x + 5)', options: ['2x + 5', '2x + 10', 'x + 10', '2x - 10'], correctIndex: 1, selected: null, note: '' }
-          ]
-        };
-        group.tests.unshift(newTest);
-        saveState();
-        openRunner(newTest.id);
-      }
-
-      function openGroup(id) {
-        activeGroupId = id;
-        activeFilter = 'all';
-        renderGroup();
-        showScreen(elScreenGroup);
-      }
-
-      function setComposerStatus(status) {
-        newTestStatus = status;
-        if (status === 'todo') {
-          elChoiceTodo.classList.add('active');
-          elChoiceDone.classList.remove('active');
-        } else {
-          elChoiceDone.classList.add('active');
-          elChoiceTodo.classList.remove('active');
-        }
-      }
-
-      // Events
-      document.getElementById('btn-back-system').addEventListener('click', function () {
-        renderHome();
-        showScreen(elScreenHome);
-      });
-
-      document.getElementById('btn-back-group').addEventListener('click', function () {
-        activeGroupId = null;
-        renderHome();
-        showScreen(elScreenHome);
-      });
-
-      elSystemForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        handleCommand(elSystemInput.value);
-      });
-
-      var pills = document.querySelectorAll('.pill-btn');
-      for (var p = 0; p < pills.length; p++) {
-        (function (btn) {
-          btn.addEventListener('click', function () {
-            handleCommand(btn.getAttribute('data-cmd'));
-          });
-        })(pills[p]);
-      }
-
-      var tabBtns = document.querySelectorAll('.tab-btn');
-      for (var tb = 0; tb < tabBtns.length; tb++) {
-        (function (btn) {
-          btn.addEventListener('click', function () {
-            activeFilter = btn.getAttribute('data-filter');
-            renderGroup();
-          });
-        })(tabBtns[tb]);
-      }
-
-      elChoiceTodo.addEventListener('click', function () { setComposerStatus('todo'); });
-      elChoiceDone.addEventListener('click', function () { setComposerStatus('done'); });
-
-      document.getElementById('btn-new-test-now').addEventListener('click', function () {
-        createAndStartNewTest('');
-      });
-
-      elTestForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var title = elTestInput.value.trim();
-        elTestInput.value = '';
-        createAndStartNewTest(title);
-      });
-
-      // Runner events
-      document.getElementById('btn-back-runner').addEventListener('click', function () {
-        saveState();
-        renderGroup();
-        showScreen(elScreenGroup);
-      });
-
-      elRunnerStudent.addEventListener('input', function () {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, activeTestId);
-        if (test) {
-          test.student = elRunnerStudent.value.trim();
-          saveState();
-        }
-      });
-
-      elQNote.addEventListener('input', function () {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, activeTestId);
-        if (test && test.questions && test.questions[currentQIndex]) {
-          test.questions[currentQIndex].note = elQNote.value;
-          saveState();
-        }
-      });
-
-      elBtnPrevQ.addEventListener('click', function () {
-        if (currentQIndex > 0) {
-          currentQIndex--;
-          renderRunner();
-        }
-      });
-
-      elBtnNextQ.addEventListener('click', function () {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, activeTestId);
-        if (test && currentQIndex < test.questions.length - 1) {
-          currentQIndex++;
-          renderRunner();
-        }
-      });
-
-      document.getElementById('btn-save-draft').addEventListener('click', function () {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, activeTestId);
-        if (test) {
-          test.student = elRunnerStudent.value.trim();
-          saveState();
-          showToast('Réponses enregistrées ✓');
-        }
-      });
-
-      document.getElementById('btn-toggle-add-q').addEventListener('click', function () {
-        elAddQForm.classList.toggle('open');
-      });
-
-      document.getElementById('btn-save-custom-q').addEventListener('click', function () {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, activeTestId);
-        var qText = elCustomQText.value.trim();
-        var rawOpts = elCustomQOpts.value.trim();
-        if (!test || !qText) return;
-        var opts = rawOpts ? rawOpts.split('|').map(function (s) { return s.trim(); }).filter(Boolean) : ['Acquis', 'En cours', 'Non acquis'];
-        test.questions.push({
-          id: 'cq_' + Date.now(),
-          text: qText,
-          options: opts,
-          correctIndex: 0,
-          selected: null,
-          note: ''
-        });
-        elCustomQText.value = '';
-        elCustomQOpts.value = '';
-        elAddQForm.classList.remove('open');
-        currentQIndex = test.questions.length - 1;
-        saveState();
-        renderRunner();
-        showToast('Question ajoutée ✓');
-      });
-
-      document.getElementById('btn-finish-test').addEventListener('click', function () {
-        var group = getGroup(activeGroupId);
-        var test = getTest(group, activeTestId);
-        if (!test) return;
-        var qs = ensureQuestions(test);
-        var score = 0;
-        for (var i = 0; i < qs.length; i++) {
-          if (qs[i].selected === qs[i].correctIndex) score++;
-        }
-        var pct = qs.length > 0 ? Math.round((score / qs.length) * 100) : 0;
-        test.student = elRunnerStudent.value.trim();
-        test.status = 'done';
-        test.score = score;
-        test.total = qs.length;
-        test.date = todayLabel();
-        test.note = 'Maîtrise : ' + pct + '% (' + score + '/' + qs.length + ')';
-        saveState();
-        openSummary(test.id);
-      });
-
-      // Summary events
-      document.getElementById('btn-back-summary').addEventListener('click', function () {
-        renderGroup();
-        showScreen(elScreenGroup);
-      });
-
-      document.getElementById('btn-summary-to-group').addEventListener('click', function () {
-        renderGroup();
-        showScreen(elScreenGroup);
-      });
-
-      document.getElementById('btn-edit-answers').addEventListener('click', function () {
-        openRunner(activeTestId);
-      });
-
-      document.getElementById('btn-start-new-test').addEventListener('click', function () {
-        createAndStartNewTest('');
-      });
-
-      // Add Group Modal
-      document.getElementById('btn-open-group-modal').addEventListener('click', function () {
-        elNewGroupName.value = '';
-        elGroupModal.classList.add('open');
-        elNewGroupName.focus();
-      });
-
-      document.getElementById('btn-cancel-group').addEventListener('click', function () {
-        elGroupModal.classList.remove('open');
-      });
-
-      document.getElementById('btn-save-group').addEventListener('click', function () {
-        var name = elNewGroupName.value.trim();
-        if (!name) return;
-        state.groups.push({
-          id: 'g_' + Date.now(),
-          name: name,
-          initials: makeInitials(name),
-          tests: []
-        });
-        saveState();
-        elGroupModal.classList.remove('open');
-        renderHome();
-      });
-
-      // Boot
-      applyTheme(state.theme);
-      updateStatusBar();
-      initBattery();
+    } catch (e) {}
+    return '~1.4 MB (mode léger)';
+  }
+  function getUptime() { var secs = Math.floor((Date.now() - BOOT_TIME) / 1000); return Math.floor(secs / 60) + 'm ' + (secs % 60) + 's'; }
+
+  function handleCommand(raw) {
+    var cmd = raw.trim().toLowerCase();
+    if (!cmd) return;
+    addSystemMessage('out', raw.trim());
+    elSystemInput.value = '';
+    if (cmd === '/wifi') {
+      state.wifi = !state.wifi; saveState(); updateStatusBar();
+      addSystemMessage('in', 'Wi-Fi : ' + (state.wifi ? 'ON (connecté)' : 'OFF (hors-ligne)'));
+    } else if (cmd === '/brightness') {
+      applyTheme(); saveState();
+      addSystemMessage('in', 'Affichage verrouillé : BLANC & BLEU (#FFFFFF / #2563EB)');
+    } else if (cmd === '/battery') {
+      addSystemMessage('in', 'Batterie : ' + batteryInfo.level + '%' + (batteryInfo.charging ? ' (en charge)' : '') + (batteryInfo.simulated ? ' (simulé)' : ''));
+    } else if (cmd === '/status') {
+      addSystemMessage('in', 'StudioOS (ex-MsgOS) • Status\n• Uptime : ' + getUptime() + '\n• Mémoire : ' + getMemoryReport() + '\n• Groupes : ' + state.groups.length + '\n• Wi-Fi : ' + (state.wifi ? 'ON' : 'OFF'));
+    } else if (cmd === '/reset') {
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      state = defaultState();
+      applyTheme(); updateStatusBar();
+      addSystemMessage('in', 'Données locales réinitialisées avec succès.');
       renderHome();
-      setInterval(updateStatusBar, 15000);
-    })();
-  </script>
+    } else {
+      addSystemMessage('in', 'Commande inconnue.\nEssayez : /wifi, /brightness, /battery, /status, /reset');
+    }
+  }
+  function openSystem() { renderSystemMessages(); showScreen(elScreenSystem); }
+
+  /* ---------- Groupe ---------- */
+  function updateFilterTabs() {
+    var btns = document.querySelectorAll('.tab-btn');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute('data-filter') === activeFilter) btns[i].classList.add('active'); else btns[i].classList.remove('active');
+    }
+  }
+
+  function openTest(t) { if (t.status === 'done' && typeof t.score === 'number') openSummary(t.id); else openRunner(t.id); }
+
+  function renderGroup() {
+    var group = getGroup(activeGroupId);
+    if (!group) return;
+    var counts = countGroupTests(group);
+    elGroupTitle.textContent = group.name;
+    elGroupStats.innerHTML = '<span class="ok">Faits : ' + counts.done + '</span> | <span class="warn">À faire : ' + counts.todo + '</span>';
+    updateFilterTabs();
+    elTestList.innerHTML = '';
+    var filtered = group.tests.filter(function (t) { return activeFilter === 'all' || t.status === activeFilter; });
+    if (!filtered.length) {
+      var empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'Aucun test diagnostique dans cette catégorie.';
+      elTestList.appendChild(empty);
+      return;
+    }
+    filtered.forEach(function (test) {
+      var isDone = test.status === 'done';
+      var card = document.createElement('div');
+      card.className = 'test-card ' + (isDone ? 'done' : 'todo');
+      var top = document.createElement('div');
+      top.className = 'test-card-top';
+      var title = document.createElement('div');
+      title.className = 'test-title';
+      title.textContent = test.title;
+      var badge = document.createElement('span');
+      badge.className = 'test-badge ' + (isDone ? 'done' : 'todo');
+      badge.textContent = isDone ? '✓ Fait' : '● À faire';
+      top.appendChild(title); top.appendChild(badge);
+      var meta = document.createElement('div');
+      meta.className = 'test-meta';
+      var dateSpan = document.createElement('span');
+      dateSpan.textContent = test.date || (isDone ? todayLabel() : 'À planifier');
+      var noteSpan = document.createElement('span');
+      noteSpan.textContent = test.note || '';
+      meta.appendChild(dateSpan); meta.appendChild(noteSpan);
+      var actions = document.createElement('div');
+      actions.className = 'test-actions';
+      var openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'toggle-btn ' + (isDone ? 'mark-todo' : 'mark-done');
+      openBtn.textContent = isDone ? 'Voir / Modifier' : 'Démarrer →';
+      var toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'toggle-btn mark-todo';
+      toggleBtn.textContent = isDone ? 'À faire' : '✓ Fait';
+      openBtn.addEventListener('click', function () { openTest(test); });
+      card.addEventListener('click', function (ev) { if (ev.target === toggleBtn || ev.target === openBtn) return; openTest(test); });
+      toggleBtn.addEventListener('click', function () {
+        if (test.status === 'done') { test.status = 'todo'; test.date = 'Remis à faire'; }
+        else { test.status = 'done'; test.date = 'Fait le ' + todayLabel(); }
+        saveState(); renderGroup();
+      });
+      actions.appendChild(openBtn); actions.appendChild(toggleBtn);
+      card.appendChild(top); card.appendChild(meta); card.appendChild(actions);
+      elTestList.appendChild(card);
+    });
+  }
+
+  function openGroup(id) { activeGroupId = id; activeFilter = 'all'; renderGroup(); showScreen(elScreenGroup); }
+
+  /* ---------- Test en cours ---------- */
+  function tickTimer() {
+    var t = getTest(getGroup(activeGroupId), activeTestId);
+    if (!t || !t.express || !t.startedAt) { elRunnerTimer.textContent = ''; return; }
+    var left = Math.max(0, EXPRESS_SECONDS - Math.floor((Date.now() - t.startedAt) / 1000));
+    elRunnerTimer.textContent = '⏱ ' + p2(Math.floor(left / 60)) + ':' + p2(left % 60);
+  }
+
+  function openRunner(testId) {
+    var group = getGroup(activeGroupId), test = getTest(group, testId);
+    if (!group || !test) return;
+    activeTestId = testId;
+    currentQIndex = 0;
+    ensureQuestions(test);
+    if (test.express && !test.startedAt) { test.startedAt = Date.now(); saveState(); }
+    elRunnerStudent.value = test.student || '';
+    elAddQForm.classList.remove('open');
+    renderRunner();
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(tickTimer, 1000);
+    tickTimer();
+    showScreen(elScreenRunner);
+  }
+
+  function renderRunner() {
+    var group = getGroup(activeGroupId), test = getTest(group, activeTestId);
+    if (!group || !test) return;
+    var qs = ensureQuestions(test);
+    if (currentQIndex < 0) currentQIndex = 0;
+    if (currentQIndex >= qs.length) currentQIndex = qs.length - 1;
+    var q = qs[currentQIndex];
+    elRunnerTitle.textContent = test.title;
+    elRunnerGroupName.textContent = group.name;
+    var answered = qs.filter(function (x) { return x.selected !== null && x.selected !== undefined; }).length;
+    elRunnerProgressText.textContent = 'Question ' + (currentQIndex + 1) + ' / ' + qs.length;
+    elRunnerAnsweredText.textContent = answered + ' répondue' + (answered > 1 ? 's' : '');
+    elRunnerProgressFill.style.width = Math.round(((currentQIndex + 1) / qs.length) * 100) + '%';
+    elQPrompt.textContent = q.text;
+    elQOptions.innerHTML = '';
+    var letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+    q.options.forEach(function (opt, oi) {
+      var optBtn = document.createElement('button');
+      optBtn.type = 'button';
+      optBtn.className = 'option-btn' + (q.selected === oi ? ' selected' : '');
+      var letter = document.createElement('span');
+      letter.className = 'option-letter';
+      letter.textContent = letters[oi] || (oi + 1);
+      var label = document.createElement('span');
+      label.textContent = opt;
+      optBtn.appendChild(letter); optBtn.appendChild(label);
+      optBtn.addEventListener('click', function () {
+        q.selected = oi;
+        test.student = elRunnerStudent.value.trim();
+        saveState(); renderRunner();
+      });
+      elQOptions.appendChild(optBtn);
+    });
+    elQNote.value = q.note || '';
+    elBtnPrevQ.disabled = currentQIndex === 0;
+    elBtnNextQ.disabled = currentQIndex >= qs.length - 1;
+  }
+
+  /* ---------- Résumé + remédiation ---------- */
+  function renderRemediation(group, test, qs) {
+    var a = analyze(qs);
+    var box = document.createElement('div');
+    box.className = 'remed';
+    var chips = Object.keys(SKILLS).filter(function (k) { return a.by[k].ok + a.by[k].ko > 0; }).map(function (k) {
+      var b = a.by[k];
+      return '<span class="skill-chip ' + (b.ko ? 'bad' : 'good') + '">' + SKILLS[k] + ' ' + b.ok + '/' + (b.ok + b.ko) + '</span>';
+    }).join('');
+    if (!a.main) {
+      box.innerHTML = '<div class="remed-head"><span class="summary-badge">Aucune faille détectée ✓</span></div><div class="chips">' + chips + '</div><div class="summary-meta">Zero Work Taken Home : rien à préparer pour ce groupe.</div>';
+      return box;
+    }
+    var r = REMED[a.main], latex = buildLatex(group, test, a.main);
+    var mb = a.by[a.main];
+    box.innerHTML =
+      '<div class="remed-head"><span class="summary-badge warn">Faille principale : ' + esc(SKILLS[a.main]) + ' (' + mb.ko + ' erreur' + (mb.ko > 1 ? 's' : '') + ')</span><span class="summary-meta">⏱ Prête avant la sonnerie</span></div>' +
+      '<div class="chips">' + chips + '</div>' +
+      '<h4>Fiche de remédiation : ' + esc(r.t) + '</h4>' +
+      '<ol>' + r.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      '<div class="latex-box"><div class="latex-title">Fiche LaTeX / TikZ prête</div><pre id="latex-pre"></pre>' +
+      '<button type="button" class="action-btn primary" id="btn-copy-latex">Copier LaTeX / TikZ</button></div>';
+    box.querySelector('#latex-pre').textContent = latex;
+    box.querySelector('#btn-copy-latex').addEventListener('click', function () {
+      copyText(latex, function (ok) { showToast(ok ? 'LaTeX / TikZ copié ✓' : 'Copie impossible : sélectionnez le texte'); });
+    });
+    return box;
+  }
+
+  function openSummary(testId) {
+    var group = getGroup(activeGroupId), test = getTest(group, testId);
+    if (!group || !test) return;
+    activeTestId = testId;
+    var qs = ensureQuestions(test);
+    var score = qs.filter(function (q) { return q.selected === q.correctIndex; }).length;
+    var total = qs.length;
+    var pct = total > 0 ? Math.round((score / total) * 100) : 0;
+    elSummaryTitle.textContent = test.title;
+    elSummarySubtitle.textContent = group.name + (test.student ? ' • ' + test.student : '');
+    elSummaryBody.innerHTML = '';
+
+    var hero = document.createElement('div');
+    hero.className = 'summary-hero';
+    hero.innerHTML = '<div class="summary-score">' + score + ' / ' + total + '</div>' +
+      '<div class="summary-badge ' + (pct >= 65 ? '' : 'warn') + '">' +
+      (pct >= 75 ? 'Maîtrise solide (' + pct + '%)' : pct >= 50 ? 'En cours d’acquisition (' + pct + '%)' : 'Remédiation prioritaire (' + pct + '%)') + '</div>' +
+      '<div class="summary-meta">Sauvegardé le ' + esc(test.date || todayLabel()) + '</div>';
+    elSummaryBody.appendChild(hero);
+    elSummaryBody.appendChild(renderRemediation(group, test, qs));
+
+    qs.forEach(function (q, j) {
+      var isOk = q.selected === q.correctIndex;
+      var item = document.createElement('div');
+      item.className = 'summary-item ' + (isOk ? 'correct' : 'wrong');
+      var qt = document.createElement('div');
+      qt.className = 'summary-q';
+      qt.textContent = 'Q' + (j + 1) + ' : ' + q.text;
+      var qa = document.createElement('div');
+      qa.className = 'summary-a';
+      var chosen = (q.selected !== null && q.selected !== undefined && q.options[q.selected] !== undefined) ? q.options[q.selected] : 'Non répondu';
+      var correct = q.options[q.correctIndex] !== undefined ? q.options[q.correctIndex] : '';
+      qa.innerHTML = 'Réponse : <span class="' + (isOk ? 'ok' : 'warn') + '"></span>' + (!isOk && correct ? ' • Attendu : <span class="ok"></span>' : '');
+      qa.querySelector('span').textContent = chosen;
+      if (!isOk && correct) qa.querySelectorAll('span')[1].textContent = correct;
+      item.appendChild(qt); item.appendChild(qa);
+      if (q.note) {
+        var qn = document.createElement('div');
+        qn.className = 'summary-a';
+        qn.textContent = 'Note : ' + q.note;
+        item.appendChild(qn);
+      }
+      elSummaryBody.appendChild(item);
+    });
+    showScreen(elScreenSummary);
+  }
+
+  function createAndStartNewTest(customTitle) {
+    var group = getGroup(activeGroupId);
+    if (!group) return;
+    var title = (customTitle || '').trim() || ('Diagnostic 5 min #' + (group.tests.length + 1));
+    var newTest = {
+      id: 't_' + Date.now(), title: title, status: 'todo', express: true, startedAt: null,
+      date: 'Démarré le ' + todayLabel(), note: 'Diagnostic 5 min • en cours', student: '',
+      questions: expressQuestions()
+    };
+    group.tests.unshift(newTest);
+    saveState();
+    openRunner(newTest.id);
+  }
+
+  /* ---------- Événements ---------- */
+  $('btn-back-system').addEventListener('click', function () { renderHome(); showScreen(elScreenHome); });
+  $('btn-back-group').addEventListener('click', function () { activeGroupId = null; renderHome(); showScreen(elScreenHome); });
+  elSystemForm.addEventListener('submit', function (e) { e.preventDefault(); handleCommand(elSystemInput.value); });
+
+  var pills = document.querySelectorAll('.pill-btn');
+  for (var p = 0; p < pills.length; p++) {
+    (function (btn) { btn.addEventListener('click', function () { handleCommand(btn.getAttribute('data-cmd')); }); })(pills[p]);
+  }
+  var tabBtns = document.querySelectorAll('.tab-btn');
+  for (var tb = 0; tb < tabBtns.length; tb++) {
+    (function (btn) { btn.addEventListener('click', function () { activeFilter = btn.getAttribute('data-filter'); renderGroup(); }); })(tabBtns[tb]);
+  }
+
+  $('btn-new-test-now').addEventListener('click', function () { createAndStartNewTest(''); });
+  elTestForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var title = elTestInput.value.trim();
+    elTestInput.value = '';
+    createAndStartNewTest(title);
+  });
+
+  $('btn-back-runner').addEventListener('click', function () { saveState(); renderGroup(); showScreen(elScreenGroup); });
+  elRunnerStudent.addEventListener('input', function () {
+    var test = getTest(getGroup(activeGroupId), activeTestId);
+    if (test) { test.student = elRunnerStudent.value.trim(); saveState(); }
+  });
+  elQNote.addEventListener('input', function () {
+    var test = getTest(getGroup(activeGroupId), activeTestId);
+    if (test && test.questions && test.questions[currentQIndex]) { test.questions[currentQIndex].note = elQNote.value; saveState(); }
+  });
+  elBtnPrevQ.addEventListener('click', function () { if (currentQIndex > 0) { currentQIndex--; renderRunner(); } });
+  elBtnNextQ.addEventListener('click', function () {
+    var test = getTest(getGroup(activeGroupId), activeTestId);
+    if (test && currentQIndex < test.questions.length - 1) { currentQIndex++; renderRunner(); }
+  });
+  $('btn-save-draft').addEventListener('click', function () {
+    var test = getTest(getGroup(activeGroupId), activeTestId);
+    if (test) { test.student = elRunnerStudent.value.trim(); saveState(); showToast('Réponses enregistrées ✓'); }
+  });
+  $('btn-toggle-add-q').addEventListener('click', function () { elAddQForm.classList.toggle('open'); });
+  $('btn-save-custom-q').addEventListener('click', function () {
+    var test = getTest(getGroup(activeGroupId), activeTestId);
+    var qText = elCustomQText.value.trim(), rawOpts = elCustomQOpts.value.trim();
+    if (!test || !qText) return;
+    var opts = rawOpts ? rawOpts.split('|').map(function (s) { return s.trim(); }).filter(Boolean) : ['Acquis', 'En cours', 'Non acquis'];
+    test.questions.push(mq('cq_' + Date.now(), qText, opts, 0, null, ''));
+    elCustomQText.value = ''; elCustomQOpts.value = '';
+    elAddQForm.classList.remove('open');
+    currentQIndex = test.questions.length - 1;
+    saveState(); renderRunner(); showToast('Question ajoutée ✓');
+  });
+
+  $('btn-finish-test').addEventListener('click', function () {
+    var test = getTest(getGroup(activeGroupId), activeTestId);
+    if (!test) return;
+    var qs = ensureQuestions(test);
+    var score = qs.filter(function (q) { return q.selected === q.correctIndex; }).length;
+    var pct = qs.length > 0 ? Math.round((score / qs.length) * 100) : 0;
+    var a = analyze(qs);
+    test.student = elRunnerStudent.value.trim();
+    test.status = 'done';
+    test.score = score;
+    test.total = qs.length;
+    test.date = todayLabel();
+    test.note = 'Maîtrise : ' + pct + '% (' + score + '/' + qs.length + ')' + (a.main ? ' • Faille : ' + SKILLS[a.main] : '');
+    saveState();
+    openSummary(test.id);
+  });
+
+  $('btn-back-summary').addEventListener('click', function () { renderGroup(); showScreen(elScreenGroup); });
+  $('btn-summary-to-group').addEventListener('click', function () { renderGroup(); showScreen(elScreenGroup); });
+  $('btn-edit-answers').addEventListener('click', function () { openRunner(activeTestId); });
+  $('btn-start-new-test').addEventListener('click', function () { createAndStartNewTest(''); });
+
+  $('btn-open-group-modal').addEventListener('click', function () { elNewGroupName.value = ''; elGroupModal.classList.add('open'); elNewGroupName.focus(); });
+  $('btn-cancel-group').addEventListener('click', function () { elGroupModal.classList.remove('open'); });
+  $('btn-save-group').addEventListener('click', function () {
+    var name = elNewGroupName.value.trim();
+    if (!name) return;
+    state.groups.push({ id: 'g_' + Date.now(), name: name, initials: makeInitials(name), tests: [] });
+    saveState();
+    elGroupModal.classList.remove('open');
+    renderHome();
+  });
+
+  /* ---------- Démarrage ---------- */
+  applyTheme();
+  updateStatusBar();
+  initBattery();
+  renderHome();
+  setInterval(updateStatusBar, 15000);
+})();
+</script>
 </body>
 </html>
