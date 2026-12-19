@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- Standalone PWA Meta Tags (iPhone 13 Pro & Android) -->
+  <meta name="theme-color" content="#000000" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MsgOS" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>MsgOS — Edu OS Diagnostic Launcher</title>
+  <style>
+    /* =========================================
+       1. DESIGN TOKENS & THEMES (OLED Default)
+       ========================================= */
+    :root {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --surface-alt: #141414;
+      --border: #1f1f1f;
+      --text: #f5f5f5;
+      --text-muted: #8a8a8a;
+      --accent: #10b981;        /* Emerald green (Faits) */
+      --accent-dim: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;         /* Amber (À faire) */
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --bubble-out: #065f46;
+      --bubble-out-text: #ffffff;
+      --bubble-in: #171717;
+      --bubble-in-text: #f5f5f5;
+      --danger: #ef4444;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html[data-theme="dim"] {
+      --bg: #111315;
+      --surface: #181b1f;
+      --surface-alt: #21252b;
+      --border: #2a2f37;
+      --text: #d4d7dc;
+      --text-muted: #7c8491;
+      --accent: #10b981;
+      --accent-dim: rgba(16, 185, 129, 0.16);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.16);
+      --bubble-out: #0f4c3a;
+      --bubble-out-text: #e5e7eb;
+      --bubble-in: #21252b;
+      --bubble-in-text: #d4d7dc;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #059669;
+      --accent-dim: #d1fae5;
+      --amber: #d97706;
+      --amber-dim: #fef3c7;
+      --bubble-out: #059669;
+      --bubble-out-text: #ffffff;
+      --bubble-in: #e2e8f0;
+      --bubble-in-text: #0f172a;
+    }
+
+    /* =========================================
+       2. RESET & KIOSK VIEWPORT (iPhone Safe-Area)
+       ========================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #050505;
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #050505;
+    }
+
+    .os-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    @media (min-width: 520px) {
+      .os-shell {
+        width: 396px;
+        height: min(844px, 94vh);
+        border: 1px solid #262626;
+        border-radius: 34px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+        padding-top: 0;
+        padding-bottom: 0;
+      }
+    }
+
+    /* =========================================
+       3. MINIMALIST OS STATUS BAR
+       ========================================= */
+    .status-bar {
+      height: 28px;
+      min-height: 28px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      user-select: none;
+      z-index: 10;
+    }
+
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text);
+    }
+
+    .status-icon.off {
+      opacity: 0.35;
+    }
+
+    .status-icon svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+
+    /* =========================================
+       4. SCREENS
+       ========================================= */
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: var(--bg);
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Home Header */
+    .top-header {
+      height: 54px;
+      min-height: 54px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-meta {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      opacity: 0.7;
+    }
+
+    /* Thread / Group List */
+    .thread-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    .section-divider {
+      padding: 7px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .thread-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      min-height: 70px;
+    }
+
+    .thread-item:active {
+      background: var(--surface-alt);
+    }
+
+    .thread-item.pinned {
+      background: var(--surface);
+    }
+
+    .avatar {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .avatar.system {
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .thread-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .thread-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .thread-name {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pin-badge {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-dim);
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      min-width: 9px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .status-dot.pending {
+      background: var(--amber);
+    }
+
+    .thread-preview {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .count-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-badge.done {
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .mini-badge.todo {
+      color: var(--amber);
+      background: var(--amber-dim);
+    }
+
+    /* =========================================
+       5. GROUP DIAGNOSTIC VIEW
+       ========================================= */
+    .chat-header {
+      height: 56px;
+      min-height: 56px;
+      padding: 0 10px 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .back-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .back-btn:active {
+      background: var(--surface-alt);
+    }
+
+    .chat-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chat-title {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .chat-subtitle .ok {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .chat-subtitle .warn {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    /* Filter Tabs: Tous / Faits / À faire */
+    .filter-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 7px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .tab-btn.active {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--text-muted);
+    }
+
+    .tab-btn.active.done {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .tab-btn.active.todo {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border-color: var(--amber);
+    }
+
+    /* Diagnostic Test Cards */
+    .test-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .test-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .test-card.done {
+      border-left: 3px solid var(--accent);
+    }
+
+    .test-card.todo {
+      border-left: 3px solid var(--amber);
+    }
+
+    .test-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .test-title {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .test-badge {
+      flex: 0 0 auto;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .test-badge.done {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .test-badge.todo {
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    .test-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .test-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 2px;
+    }
+
+    .toggle-btn {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .toggle-btn.mark-done {
+      background: var(--accent);
+      color: #000000;
+      border-color: var(--accent);
+    }
+
+    .toggle-btn.mark-todo {
+      background: transparent;
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 36px 20px;
+    }
+
+    /* Group Bottom Composer */
+    .composer-wrap {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .status-toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-choice {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .status-choice.active.todo {
+      border-color: var(--amber);
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    .status-choice.active.done {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .composer input {
+      flex: 1;
+      height: 42px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 0 14px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .composer input:focus {
+      border-color: var(--accent);
+    }
+
+    .send-btn {
+      width: 42px;
+      height: 42px;
+      min-width: 42px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--accent);
+      color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .send-btn:active {
+      opacity: 0.8;
+    }
+
+    /* =========================================
+       6. SYSTEM CONTROL CHAT VIEW
+       ========================================= */
+    .messages-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      padding: 12px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 9px 12px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.4;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg.in {
+      align-self: flex-start;
+      background: var(--bubble-in);
+      color: var(--bubble-in-text);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.out {
+      align-self: flex-end;
+      background: var(--bubble-out);
+      color: var(--bubble-out-text);
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-time {
+      display: block;
+      font-size: 10px;
+      opacity: 0.65;
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .quick-pills {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px 4px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+    }
+
+    .pill-btn {
+      flex: 0 0 auto;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-btn.danger {
+      border-color: var(--danger);
+      background: transparent;
+      color: var(--danger);
+    }
+
+    /* =========================================
+       7. MODAL FOR ADDING A GROUP
+       ========================================= */
+    .modal-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 30;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-input {
+      width: 100%;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 0 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .modal-input:focus {
+      border-color: var(--accent);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .modal-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-btn.primary {
+      background: var(--accent);
+      color: #000000;
+      border-color: var(--accent);
+    }
+
+    /* =========================================
+       8. INTERACTIVE TEST RUNNER & SUMMARY
+       ========================================= */
+    .runner-meta {
+      padding: 10px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .runner-input {
+      width: 100%;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 0 12px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .runner-input:focus {
+      border-color: var(--accent);
+    }
+
+    .progress-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    .runner-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .question-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .question-prompt {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--text);
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+
+    .option-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .option-letter {
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .note-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: -6px;
+    }
+
+    .note-area {
+      width: 100%;
+      min-height: 62px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: var(--font);
+      resize: vertical;
+      outline: none;
+    }
+
+    .note-area:focus {
+      border-color: var(--accent);
+    }
+
+    .add-q-box {
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface);
+    }
+
+    .add-q-toggle {
+      background: transparent;
+      border: 0;
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      padding: 2px 0;
+    }
+
+    .add-q-form {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .add-q-form.open {
+      display: flex;
+    }
+
+    .runner-footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .nav-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .action-btn {
+      flex: 1;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0 10px;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .action-btn.primary {
+      background: var(--accent);
+      color: #000000;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .action-btn.outline-accent {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Summary View */
+    .summary-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .summary-score {
+      font-size: 36px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .summary-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .summary-badge.warn {
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    .summary-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .summary-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .summary-item.correct {
+      border-left: 3px solid var(--accent);
+    }
+
+    .summary-item.wrong {
+      border-left: 3px solid var(--amber);
+    }
+
+    .summary-q {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .summary-a {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .summary-a .ok { color: var(--accent); font-weight: 600; }
+    .summary-a .warn { color: var(--amber); font-weight: 600; }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #000000;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <main class="os-shell" id="os-shell">
+      <!-- 1. Minimalist OS Status Bar -->
+      <header class="status-bar" aria-label="Barre d'état">
+        <span id="status-time">--:--</span>
+        <div class="status-right">
+          <span class="status-icon" id="status-wifi" title="Wi-Fi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+              <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+              <circle cx="12" cy="20" r="1" fill="currentColor"></circle>
+            </svg>
+          </span>
+          <span class="status-icon" id="status-signal" title="Réseau">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <rect x="2" y="16" width="3" height="5" rx="0.5"></rect>
+              <rect x="7" y="12" width="3" height="9" rx="0.5"></rect>
+              <rect x="12" y="8" width="3" height="13" rx="0.5"></rect>
+              <rect x="17" y="4" width="3" height="17" rx="0.5"></rect>
+            </svg>
+          </span>
+          <span class="status-icon" id="status-battery" title="Batterie">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="7" width="17" height="10" rx="2"></rect>
+              <path d="M22 10v4"></path>
+              <rect x="4" y="9" width="10" height="6" fill="currentColor" stroke="none"></rect>
+            </svg>
+            <span id="status-battery-pct">84%</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- 2. Home Screen: System Control + Class Groups -->
+      <section class="screen active" id="screen-home" aria-label="Groupes et système">
+        <div class="top-header">
+          <div class="brand">
+            <span class="brand-dot"></span>
+            <span>MsgOS • Edu OS</span>
+          </div>
+          <div class="header-actions">
+            <span class="header-meta" id="header-theme-label">OLED</span>
+            <button type="button" class="icon-btn" id="btn-open-group-modal" title="Ajouter un groupe" aria-label="Ajouter un groupe">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="thread-list" id="thread-list"></div>
+      </section>
+
+      <!-- 3. System Control Bot View -->
+      <section class="screen" id="screen-system" aria-label="System Control">
+        <div class="chat-header">
+          <button type="button" class="back-btn" id="btn-back-system" aria-label="Retour">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 18l-6-6 6-6"></path>
+            </svg>
+          </button>
+          <div class="chat-title-wrap">
+            <div class="chat-title">System Control</div>
+            <div class="chat-subtitle"><span class="ok">OS Daemon • Commandes actives</span></div>
+          </div>
+        </div>
+
+        <div class="messages-area" id="system-messages"></div>
+
+        <div class="quick-pills" id="quick-pills">
+          <button type="button" class="pill-btn" data-cmd="/wifi">/wifi</button>
+          <button type="button" class="pill-btn" data-cmd="/brightness">/brightness</button>
+          <button type="button" class="pill-btn" data-cmd="/battery">/battery</button>
+          <button type="button" class="pill-btn" data-cmd="/status">/status</button>
+          <button type="button" class="pill-btn danger" data-cmd="/reset">/reset</button>
+        </div>
+
+        <div class="composer-wrap">
+          <form class="composer" id="system-form" autocomplete="off">
+            <input type="text" id="system-input" placeholder="Commande (/wifi, /status...)" />
+            <button type="submit" class="send-btn" aria-label="Envoyer">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 2L11 13"></path>
+                <path d="M22 2L15 22L11 13L2 9L22 2Z"></path>
+              </svg>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 4. Group View: Tests Diagnostiques (Faits & À faire) -->
+      <section class="screen" id="screen-group" aria-label="Tests diagnostiques du groupe">
+        <div class="chat-header">
+          <button type="button" class="back-btn" id="btn-back-group" aria-label="Retour aux groupes">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 18l-6-6 6-6"></path>
+            </svg>
+          </button>
+          <div class="chat-title-wrap">
+            <div class="chat-title" id="group-title">1AC — Groupe 1</div>
+            <div class="chat-subtitle" id="group-stats">Faits: 0 | À faire: 0</div>
+          </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-filter="all" id="tab-all">Tous</button>
+          <button type="button" class="tab-btn done" data-filter="done" id="tab-done">Faits</button>
+          <button type="button" class="tab-btn todo" data-filter="todo" id="tab-todo">À faire</button>
+        </div>
+
+        <!-- Tests List -->
+        <div class="test-list" id="test-list"></div>
+
+        <!-- Quick Add Test Input Bar -->
+        <div class="composer-wrap">
+          <button type="button" class="action-btn primary" id="btn-new-test-now" style="width: 100%;">
+            + Nouveau test diagnostique
+          </button>
+          <div class="status-toggle-row" style="display:none;">
+            <button type="button" class="status-choice active todo" id="choice-todo" data-status="todo">● À faire</button>
+            <button type="button" class="status-choice done" id="choice-done" data-status="done">✓ Fait</button>
+          </div>
+          <form class="composer" id="test-form" autocomplete="off">
+            <input type="text" id="test-input" placeholder="Nom du test rapide..." />
+            <button type="submit" class="send-btn" aria-label="Créer et ouvrir">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14"></path>
+              </svg>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 5. Screen 3: Interactive Test & Questions Runner -->
+      <section class="screen" id="screen-runner" aria-label="Test et questions">
+        <div class="chat-header">
+          <button type="button" class="back-btn" id="btn-back-runner" aria-label="Retour au groupe">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 18l-6-6 6-6"></path>
+            </svg>
+          </button>
+          <div class="chat-title-wrap">
+            <div class="chat-title" id="runner-title">Test diagnostique</div>
+            <div class="chat-subtitle" id="runner-group-name">Groupe</div>
+          </div>
+        </div>
+
+        <div class="runner-meta">
+          <input type="text" class="runner-input" id="runner-student" placeholder="Nom de l'élève / session (optionnel)" />
+          <div class="progress-row">
+            <span id="runner-progress-text">Question 1 / 1</span>
+            <span id="runner-answered-text">0 répondue(s)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="runner-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="runner-body">
+          <div class="question-card" id="question-card">
+            <div class="question-prompt" id="q-prompt"></div>
+            <div class="options-list" id="q-options"></div>
+            <label class="note-label" for="q-note">Note / réponse rapide</label>
+            <textarea class="note-area" id="q-note" placeholder="Justification, erreur observée ou remarque..."></textarea>
+          </div>
+
+          <div class="add-q-box">
+            <button type="button" class="add-q-toggle" id="btn-toggle-add-q">+ Ajouter une question</button>
+            <div class="add-q-form" id="add-q-form">
+              <input type="text" class="runner-input" id="custom-q-text" placeholder="Énoncé de la question (ex: Calculer 2x + 3 pour x = 4)" />
+              <input type="text" class="runner-input" id="custom-q-opts" placeholder="Choix séparés par | (ex: 9 | 11 | 12 | 14)" />
+              <button type="button" class="action-btn outline-accent" id="btn-save-custom-q">Ajouter au test</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="runner-footer">
+          <div class="nav-row">
+            <button type="button" class="action-btn" id="btn-prev-q">Précédent</button>
+            <button type="button" class="action-btn outline-accent" id="btn-save-draft">Enregistrer</button>
+            <button type="button" class="action-btn" id="btn-next-q">Suivant</button>
+          </div>
+          <button type="button" class="action-btn primary" id="btn-finish-test">Terminer &amp; Sauvegarder</button>
+        </div>
+      </section>
+
+      <!-- 6. Screen 4: Saved Result / Start New One -->
+      <section class="screen" id="screen-summary" aria-label="Résultat sauvegardé">
+        <div class="chat-header">
+          <button type="button" class="back-btn" id="btn-back-summary" aria-label="Retour au groupe">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 18l-6-6 6-6"></path>
+            </svg>
+          </button>
+          <div class="chat-title-wrap">
+            <div class="chat-title" id="summary-title">Résultat du test</div>
+            <div class="chat-subtitle" id="summary-subtitle">Sauvegardé localement</div>
+          </div>
+        </div>
+
+        <div class="runner-body" id="summary-body"></div>
+
+        <div class="runner-footer">
+          <div class="nav-row">
+            <button type="button" class="action-btn" id="btn-edit-answers">Modifier les réponses</button>
+            <button type="button" class="action-btn" id="btn-summary-to-group">Retour au groupe</button>
+          </div>
+          <button type="button" class="action-btn primary" id="btn-start-new-test">Démarrer un nouveau test</button>
+        </div>
+      </section>
+
+      <!-- Toast Confirmation -->
+      <div class="toast" id="toast" role="status" aria-live="polite">Réponses enregistrées ✓</div>
+
+      <!-- Modal: Add New Group -->
+      <div class="modal-backdrop" id="group-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-card">
+          <div class="modal-title" id="modal-title">Nouveau groupe</div>
+          <input type="text" class="modal-input" id="new-group-name" placeholder="Ex : 2AC — Groupe 2" maxlength="40" />
+          <div class="modal-actions">
+            <button type="button" class="modal-btn" id="btn-cancel-group">Annuler</button>
+            <button type="button" class="modal-btn primary" id="btn-save-group">Créer</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'msgos_eduos_diag_v1';
+      var BOOT_TIME = Date.now();
+      var THEMES = ['dark', 'dim', 'light'];
+      var THEME_META = { dark: '#000000', dim: '#111315', light: '#f8fafc' };
+      var THEME_LABEL = { dark: 'OLED', dim: 'DIM', light: 'LIGHT' };
+
+      function formatTime(ts) {
+        var d = ts ? new Date(ts) : new Date();
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function todayLabel() {
+        var d = new Date();
+        return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+      }
+
+      function makeInitials(name) {
+        var parts = name.replace(/[—-]/g, ' ').trim().split(/\s+/);
+        if (parts.length >= 2) {
+          return (parts[0].slice(0, 2) + parts[parts.length - 1].slice(0, 1)).toUpperCase();
+        }
+        return name.slice(0, 3).toUpperCase();
+      }
+
+      function defaultState() {
+        return {
+          wifi: true,
+          theme: 'dark',
+          systemMessages: [
+            {
+              dir: 'in',
+              text: 'MsgOS • Edu OS prêt.\nCommandes rapides :\n/wifi  •  /brightness  •  /battery\n/status  •  /reset',
+              time: formatTime()
+            }
+          ],
+          groups: [
+            {
+              id: '1ac-g1',
+              name: '1AC — Groupe 1',
+              initials: '1A1',
+              tests: [
+                {
+                  id: 't1',
+                  title: 'Calcul algébrique',
+                  status: 'done',
+                  date: '12/10/2026',
+                  note: 'Maîtrise : 67%',
+                  student: 'Session classe',
+                  score: 2,
+                  total: 3,
+                  questions: [
+                    { id: 'q1', text: 'Calculer la valeur de 2x + 5 pour x = 3 :', options: ['9', '10', '11', '13'], correctIndex: 2, selected: 2, note: 'Bien maîtrisé' },
+                    { id: 'q2', text: 'Simplifier l’expression : 4x + 3y - x + y', options: ['3x + 4y', '5x + 4y', '3x + 2y', '4x + 3y'], correctIndex: 0, selected: 0, note: '' },
+                    { id: 'q3', text: 'Développer : 3(x - 2)', options: ['3x - 2', '3x - 6', 'x - 6', '3x + 6'], correctIndex: 1, selected: 0, note: 'Oubli de distribuer 3 sur -2' }
+                  ]
+                },
+                {
+                  id: 't2',
+                  title: 'Équations & inéquations',
+                  status: 'todo',
+                  date: 'À planifier',
+                  note: 'Diagnostic avant chapitre',
+                  student: '',
+                  questions: [
+                    { id: 'q4', text: 'Résoudre dans R : x + 7 = 12', options: ['x = 5', 'x = 19', 'x = -5', 'x = 6'], correctIndex: 0, selected: null, note: '' },
+                    { id: 'q5', text: 'Résoudre : 2x = 14', options: ['x = 12', 'x = 7', 'x = 28', 'x = 6'], correctIndex: 1, selected: null, note: '' },
+                    { id: 'q6', text: 'Quelle valeur vérifie x - 3 > 2 ?', options: ['x = 4', 'x = 5', 'x = 7', 'x = 2'], correctIndex: 2, selected: null, note: '' }
+                  ]
+                }
+              ]
+            },
+            {
+              id: '2ac-g1',
+              name: '2AC — Groupe 1',
+              initials: '2A1',
+              tests: [
+                {
+                  id: 't3',
+                  title: 'Calcul algébrique',
+                  status: 'done',
+                  date: '18/10/2026',
+                  note: 'Maîtrise : 100%',
+                  student: 'Amine',
+                  score: 2,
+                  total: 2,
+                  questions: [
+                    { id: 'q7', text: 'Réduire : 5x - 2x + 4', options: ['3x + 4', '7x + 4', '3x - 4', '7x'], correctIndex: 0, selected: 0, note: '' },
+                    { id: 'q8', text: 'Calculer x² pour x = -3 :', options: ['-9', '9', '-6', '6'], correctIndex: 1, selected: 1, note: '' }
+                  ]
+                },
+                {
+                  id: 't4',
+                  title: 'Géométrie plane',
+                  status: 'todo',
+                  date: 'À faire cette semaine',
+                  note: 'Fiche LaTeX/TikZ prête',
+                  student: '',
+                  questions: [
+                    { id: 'q9', text: 'La somme des mesures des angles d’un triangle est :', options: ['90°', '180°', '270°', '360°'], correctIndex: 1, selected: null, note: '' },
+                    { id: 'q10', text: 'Un triangle ayant deux côtés de même longueur est :', options: ['Rectangle', 'Isocèle', 'Équilatéral', 'Scalène'], correctIndex: 1, selected: null, note: '' }
+                  ]
+                }
+              ]
+            },
+            {
+              id: '3ac-g1',
+              name: '3AC — Groupe 1',
+              initials: '3A1',
+              tests: [
+                {
+                  id: 't5',
+                  title: 'Fonctions linéaires',
+                  status: 'done',
+                  date: '16/11/2026',
+                  note: 'Maîtrise : 67%',
+                  student: 'Salma',
+                  score: 2,
+                  total: 3,
+                  questions: [
+                    { id: 'q11', text: 'Soit f(x) = 3x. Calculer f(4) :', options: ['7', '12', '1', '16'], correctIndex: 1, selected: 1, note: '' },
+                    { id: 'q12', text: 'La représentation graphique d’une fonction linéaire passe par :', options: ['(1, 0)', '(0, 1)', '(0, 0)', '(1, 1)'], correctIndex: 2, selected: 2, note: '' },
+                    { id: 'q13', text: 'Si f(2) = 10, le coefficient de la fonction linéaire f est :', options: ['2', '5', '8', '20'], correctIndex: 1, selected: 0, note: 'Revoir a = f(x)/x' }
+                  ]
+                },
+                {
+                  id: 't6',
+                  title: 'Équations & inéquations',
+                  status: 'todo',
+                  date: 'À programmer',
+                  note: 'Évaluation différenciée A/B',
+                  student: '',
+                  questions: [
+                    { id: 'q14', text: 'Résoudre : 3x - 5 = 10', options: ['x = 5', 'x = 3', 'x = 15', 'x = -5'], correctIndex: 0, selected: null, note: '' },
+                    { id: 'q15', text: 'L’équation x² = 9 admet dans R :', options: ['Une solution (3)', 'Deux solutions (-3 et 3)', 'Aucune solution', 'Une solution (-3)'], correctIndex: 1, selected: null, note: '' }
+                  ]
+                }
+              ]
+            },
+            {
+              id: '1bac-g1',
+              name: '1ère Bac Sc — Groupe 1',
+              initials: '1B1',
+              tests: [
+                {
+                  id: 't7',
+                  title: 'Fonctions linéaires',
+                  status: 'done',
+                  date: '08/10/2026',
+                  note: 'Maîtrise : 100%',
+                  student: 'Youssef',
+                  score: 2,
+                  total: 2,
+                  questions: [
+                    { id: 'q16', text: 'Si f(x) = -2x, alors f est :', options: ['Croissante', 'Décroissante', 'Constante', 'Nulle'], correctIndex: 1, selected: 1, note: '' },
+                    { id: 'q17', text: 'Calculer l’antécédent de 8 par f(x) = 4x :', options: ['2', '32', '4', '-2'], correctIndex: 0, selected: 0, note: '' }
+                  ]
+                },
+                {
+                  id: 't8',
+                  title: 'Géométrie plane',
+                  status: 'todo',
+                  date: 'Prochain cours',
+                  note: 'Vérifier lecture graphique',
+                  student: '',
+                  questions: [
+                    { id: 'q18', text: 'Dans le plan muni d’un repère, le milieu de A(2,4) et B(6,2) est :', options: ['(4, 3)', '(8, 6)', '(2, 1)', '(4, 6)'], correctIndex: 0, selected: null, note: '' },
+                    { id: 'q19', text: 'Deux vecteurs u(x,y) et v(x\',y\') sont colinéaires si :', options: ['xx\' + yy\' = 0', 'xy\' - x\'y = 0', 'x + y = x\' + y\'', 'x = y'], correctIndex: 1, selected: null, note: '' }
+                  ]
+                }
+              ]
+            }
+          ]
+        };
+      }
+
+      // Safe localStorage helpers
+      function loadState() {
+        try {
+          var raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          var parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.groups)) return defaultState();
+          return parsed;
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      var state = loadState();
+      var activeGroupId = null;
+      var activeTestId = null;
+      var currentQIndex = 0;
+      var activeFilter = 'all';
+      var newTestStatus = 'todo';
+      var batteryInfo = { level: 84, charging: false, simulated: true };
+      var toastTimer = null;
+
+      // DOM elements
+      var elStatusTime = document.getElementById('status-time');
+      var elStatusWifi = document.getElementById('status-wifi');
+      var elStatusBatteryPct = document.getElementById('status-battery-pct');
+      var elMetaTheme = document.getElementById('meta-theme-color');
+      var elHeaderThemeLabel = document.getElementById('header-theme-label');
+
+      var elScreenHome = document.getElementById('screen-home');
+      var elScreenSystem = document.getElementById('screen-system');
+      var elScreenGroup = document.getElementById('screen-group');
+      var elScreenRunner = document.getElementById('screen-runner');
+      var elScreenSummary = document.getElementById('screen-summary');
+      var elThreadList = document.getElementById('thread-list');
+      var elSystemMessages = document.getElementById('system-messages');
+      var elSystemForm = document.getElementById('system-form');
+      var elSystemInput = document.getElementById('system-input');
+      var elGroupTitle = document.getElementById('group-title');
+      var elToast = document.getElementById('toast');
+      var elGroupStats = document.getElementById('group-stats');
+      var elTestList = document.getElementById('test-list');
+      var elTestForm = document.getElementById('test-form');
+      var elTestInput = document.getElementById('test-input');
+      var elChoiceTodo = document.getElementById('choice-todo');
+      var elChoiceDone = document.getElementById('choice-done');
+
+      var elGroupModal = document.getElementById('group-modal');
+      var elNewGroupName = document.getElementById('new-group-name');
+
+      // Theme & Status Bar
+      function applyTheme(theme) {
+        if (THEMES.indexOf(theme) === -1) theme = 'dark';
+        state.theme = theme;
+        document.documentElement.setAttribute('data-theme', theme);
+        elMetaTheme.setAttribute('content', THEME_META[theme]);
+        elHeaderThemeLabel.textContent = THEME_LABEL[theme];
+      }
+
+      function updateStatusBar() {
+        elStatusTime.textContent = formatTime();
+        if (state.wifi) {
+          elStatusWifi.classList.remove('off');
+        } else {
+          elStatusWifi.classList.add('off');
+        }
+        elStatusBatteryPct.textContent = batteryInfo.level + '%';
+      }
+
+      function initBattery() {
+        try {
+          if (navigator.getBattery) {
+            navigator.getBattery().then(function (bat) {
+              function sync() {
+                batteryInfo.level = Math.round(bat.level * 100);
+                batteryInfo.charging = !!bat.charging;
+                batteryInfo.simulated = false;
+                updateStatusBar();
+              }
+              sync();
+              bat.addEventListener('levelchange', sync);
+              bat.addEventListener('chargingchange', sync);
+            }).catch(function () {});
+          }
+        } catch (e) {}
+      }
+
+      function countGroupTests(group) {
+        var done = 0;
+        var todo = 0;
+        for (var i = 0; i < group.tests.length; i++) {
+          if (group.tests[i].status === 'done') done++;
+          else todo++;
+        }
+        return { done: done, todo: todo, total: group.tests.length };
+      }
+
+      function showScreen(screenEl) {
+        elScreenHome.classList.remove('active');
+        elScreenSystem.classList.remove('active');
+        elScreenGroup.classList.remove('active');
+        elScreenRunner.classList.remove('active');
+        elScreenSummary.classList.remove('active');
+        screenEl.classList.add('active');
+      }
+
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          elToast.classList.remove('show');
+        }, 1800);
+      }
+
+      function getTest(group, testId) {
+        if (!group) return null;
+        for (var i = 0; i < group.tests.length; i++) {
+          if (group.tests[i].id === testId) return group.tests[i];
+        }
+        return null;
+      }
+
+      function ensureQuestions(test) {
+        if (!Array.isArray(test.questions) || test.questions.length === 0) {
+          test.questions = [
+            { id: 'dq1_' + Date.now(), text: 'Calculer la valeur de 2x + 3 pour x = 4 :', options: ['9', '11', '12', '14'], correctIndex: 1, selected: null, note: '' },
+            { id: 'dq2_' + Date.now(), text: 'Résoudre l’équation : x - 5 = 7', options: ['x = 2', 'x = 12', 'x = -2', 'x = 11'], correctIndex: 1, selected: null, note: '' },
+            { id: 'dq3_' + Date.now(), text: 'Simplifier : 3x + 2y - x + y', options: ['2x + 3y', '4x + 3y', '2x + y', '3x + 3y'], correctIndex: 0, selected: null, note: '' }
+          ];
+        }
+        return test.questions;
+      }
+
+      // Render Home Screen
+      function renderHome() {
+        elThreadList.innerHTML = '';
+
+        // 1. Pinned System Control Bot
+        var sysBtn = document.createElement('button');
+        sysBtn.type = 'button';
+        sysBtn.className = 'thread-item pinned';
+        var lastSys = state.systemMessages.length
+          ? state.systemMessages[state.systemMessages.length - 1].text.replace(/\n/g, ' ')
+          : 'Commandes OS actives';
+
+        sysBtn.innerHTML =
+          '<div class="avatar system">OS</div>' +
+          '<div class="thread-body">' +
+            '<div class="thread-top">' +
+              '<div class="thread-name">System Control <span class="pin-badge">Pinned</span></div>' +
+              '<span class="status-dot"></span>' +
+            '</div>' +
+            '<div class="thread-preview"></div>' +
+          '</div>';
+        sysBtn.querySelector('.thread-preview').textContent = lastSys;
+        sysBtn.addEventListener('click', openSystem);
+        elThreadList.appendChild(sysBtn);
+
+        // 2. Section Divider
+        var divider = document.createElement('div');
+        divider.className = 'section-divider';
+        divider.textContent = 'Groupes • Tests diagnostiques';
+        elThreadList.appendChild(divider);
+
+        // 3. Class Groups
+        for (var i = 0; i < state.groups.length; i++) {
+          var g = state.groups[i];
+          var counts = countGroupTests(g);
+
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'thread-item';
+
+          var avatar = document.createElement('div');
+          avatar.className = 'avatar';
+          avatar.textContent = g.initials || makeInitials(g.name);
+
+          var body = document.createElement('div');
+          body.className = 'thread-body';
+
+          var top = document.createElement('div');
+          top.className = 'thread-top';
+
+          var name = document.createElement('div');
+          name.className = 'thread-name';
+          name.textContent = g.name;
+
+          var dot = document.createElement('span');
+          dot.className = 'status-dot' + (counts.todo > 0 ? ' pending' : '');
+          dot.title = counts.todo > 0 ? 'Tests à faire' : 'Tout est fait';
+
+          top.appendChild(name);
+          top.appendChild(dot);
+
+          var countRow = document.createElement('div');
+          countRow.className = 'count-row';
+
+          var doneBadge = document.createElement('span');
+          doneBadge.className = 'mini-badge done';
+          doneBadge.textContent = '✓ ' + counts.done + ' fait' + (counts.done > 1 ? 's' : '');
+
+          var todoBadge = document.createElement('span');
+          todoBadge.className = 'mini-badge todo';
+          todoBadge.textContent = '● ' + counts.todo + ' à faire';
+
+          countRow.appendChild(doneBadge);
+          countRow.appendChild(todoBadge);
+
+          body.appendChild(top);
+          body.appendChild(countRow);
+
+          btn.appendChild(avatar);
+          btn.appendChild(body);
+
+          (function (groupId) {
+            btn.addEventListener('click', function () {
+              openGroup(groupId);
+            });
+          })(g.id);
+
+          elThreadList.appendChild(btn);
+        }
+      }
+
+      // System Control View
+      function renderSystemMessages() {
+        elSystemMessages.innerHTML = '';
+        for (var i = 0; i < state.systemMessages.length; i++) {
+          var m = state.systemMessages[i];
+          var bubble = document.createElement('div');
+          bubble.className = 'msg ' + m.dir;
+          bubble.textContent = m.text;
+          var tm = document.createElement('span');
+          tm.className = 'msg-time';
+          tm.textContent = m.time;
+          bubble.appendChild(tm);
+          elSystemMessages.appendChild(bubble);
+        }
+        elSystemMessages.scrollTop = elSystemMessages.scrollHeight;
+      }
+
+      function addSystemMessage(dir, text) {
+        state.systemMessages.push({ dir: dir, text: text, time: formatTime() });
+        saveState();
+        renderSystemMessages();
+      }
+
+      function getMemoryReport() {
+        try {
+          if (window.performance && performance.memory && performance.memory.usedJSHeapSize) {
+            var used = (performance.memory.usedJSHeapSize / 1048576).toFixed(1);
+            var limit = (performance.memory.jsHeapSizeLimit / 1048576).toFixed(0);
+            return used + ' MB / ' + limit + ' MB';
+          }
+        } catch (e) {}
+        return '~1.4 MB (mode léger)';
+      }
+
+      function getUptime() {
+        var secs = Math.floor((Date.now() - BOOT_TIME) / 1000);
+        return Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+      }
+
+      function handleCommand(raw) {
+        var cmd = raw.trim().toLowerCase();
+        if (!cmd) return;
+        addSystemMessage('out', raw.trim());
+        elSystemInput.value = '';
+
+        if (cmd === '/wifi') {
+          state.wifi = !state.wifi;
+          saveState();
+          updateStatusBar();
+          addSystemMessage('in', 'Wi-Fi : ' + (state.wifi ? 'ON (connecté)' : 'OFF (hors-ligne)'));
+        } else if (cmd === '/brightness') {
+          var next = THEMES[(THEMES.indexOf(state.theme) + 1) % THEMES.length];
+          applyTheme(next);
+          saveState();
+          addSystemMessage('in', 'Affichage : ' + next.toUpperCase() + (next === 'dark' ? ' (#000000 OLED)' : ''));
+        } else if (cmd === '/battery') {
+          addSystemMessage('in', 'Batterie : ' + batteryInfo.level + '%' + (batteryInfo.charging ? ' (en charge)' : '') + (batteryInfo.simulated ? ' (simulé)' : ''));
+        } else if (cmd === '/status') {
+          addSystemMessage('in', 'MsgOS Status\n• Uptime : ' + getUptime() + '\n• Mémoire : ' + getMemoryReport() + '\n• Groupes : ' + state.groups.length + '\n• Wi-Fi : ' + (state.wifi ? 'ON' : 'OFF'));
+        } else if (cmd === '/reset') {
+          try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+          state = defaultState();
+          applyTheme(state.theme);
+          updateStatusBar();
+          addSystemMessage('in', 'Données locales réinitialisées avec succès.');
+          renderHome();
+        } else {
+          addSystemMessage('in', 'Commande inconnue.\nEssayez : /wifi, /brightness, /battery, /status, /reset');
+        }
+      }
+
+      function openSystem() {
+        renderSystemMessages();
+        showScreen(elScreenSystem);
+      }
+
+      // Group View
+      function getGroup(id) {
+        for (var i = 0; i < state.groups.length; i++) {
+          if (state.groups[i].id === id) return state.groups[i];
+        }
+        return null;
+      }
+
+      function updateFilterTabs() {
+        var btns = document.querySelectorAll('.tab-btn');
+        for (var i = 0; i < btns.length; i++) {
+          if (btns[i].getAttribute('data-filter') === activeFilter) {
+            btns[i].classList.add('active');
+          } else {
+            btns[i].classList.remove('active');
+          }
+        }
+      }
+
+      function renderGroup() {
+        var group = getGroup(activeGroupId);
+        if (!group) return;
+
+        var counts = countGroupTests(group);
+        elGroupTitle.textContent = group.name;
+        elGroupStats.innerHTML =
+          '<span class="ok">Faits : ' + counts.done + '</span> | <span class="warn">À faire : ' + counts.todo + '</span>';
+
+        updateFilterTabs();
+        elTestList.innerHTML = '';
+
+        var filtered = [];
+        for (var i = 0; i < group.tests.length; i++) {
+          var t = group.tests[i];
+          if (activeFilter === 'all' || t.status === activeFilter) {
+            filtered.push(t);
+          }
+        }
+
+        if (!filtered.length) {
+          var empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'Aucun test diagnostique dans cette catégorie.';
+          elTestList.appendChild(empty);
+          return;
+        }
+
+        for (var j = 0; j < filtered.length; j++) {
+          var test = filtered[j];
+          var isDone = test.status === 'done';
+
+          var card = document.createElement('div');
+          card.className = 'test-card ' + (isDone ? 'done' : 'todo');
+
+          var top = document.createElement('div');
+          top.className = 'test-card-top';
+
+          var title = document.createElement('div');
+          title.className = 'test-title';
+          title.textContent = test.title;
+
+          var badge = document.createElement('span');
+          badge.className = 'test-badge ' + (isDone ? 'done' : 'todo');
+          badge.textContent = isDone ? '✓ Fait' : '● À faire';
+
+          top.appendChild(title);
+          top.appendChild(badge);
+
+          var meta = document.createElement('div');
+          meta.className = 'test-meta';
+          var dateSpan = document.createElement('span');
+          dateSpan.textContent = test.date || (isDone ? todayLabel() : 'À planifier');
+          var noteSpan = document.createElement('span');
+          noteSpan.textContent = test.note || '';
+          meta.appendChild(dateSpan);
+          meta.appendChild(noteSpan);
+
+          var actions = document.createElement('div');
+          actions.className = 'test-actions';
+
+          var openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.className = 'toggle-btn ' + (isDone ? 'mark-todo' : 'mark-done');
+          openBtn.textContent = isDone ? 'Voir / Modifier' : 'Démarrer →';
+
+          var toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'toggle-btn mark-todo';
+          toggleBtn.textContent = isDone ? 'À faire' : '✓ Fait';
+
+          (function (testObj) {
+            openBtn.addEventListener('click', function () {
+              if (testObj.status === 'done' && typeof testObj.score === 'number') {
+                openSummary(testObj.id);
+              } else {
+                openRunner(testObj.id);
+              }
+            });
+            card.addEventListener('click', function (ev) {
+              if (ev.target === toggleBtn || ev.target === openBtn) return;
+              if (testObj.status === 'done' && typeof testObj.score === 'number') {
+                openSummary(testObj.id);
+              } else {
+                openRunner(testObj.id);
+              }
+            });
+            toggleBtn.addEventListener('click', function () {
+              if (testObj.status === 'done') {
+                testObj.status = 'todo';
+                testObj.date = 'Remis à faire';
+              } else {
+                testObj.status = 'done';
+                testObj.date = 'Fait le ' + todayLabel();
+              }
+              saveState();
+              renderGroup();
+            });
+          })(test);
+
+          actions.appendChild(openBtn);
+          actions.appendChild(toggleBtn);
+          card.appendChild(top);
+          card.appendChild(meta);
+          card.appendChild(actions);
+          elTestList.appendChild(card);
+        }
+      }
+
+      // =========================================
+      // SCREEN 3: INTERACTIVE TEST RUNNER
+      // =========================================
+      var elRunnerTitle = document.getElementById('runner-title');
+      var elRunnerGroupName = document.getElementById('runner-group-name');
+      var elRunnerStudent = document.getElementById('runner-student');
+      var elRunnerProgressText = document.getElementById('runner-progress-text');
+      var elRunnerAnsweredText = document.getElementById('runner-answered-text');
+      var elRunnerProgressFill = document.getElementById('runner-progress-fill');
+      var elQPrompt = document.getElementById('q-prompt');
+      var elQOptions = document.getElementById('q-options');
+      var elQNote = document.getElementById('q-note');
+      var elBtnPrevQ = document.getElementById('btn-prev-q');
+      var elBtnNextQ = document.getElementById('btn-next-q');
+      var elAddQForm = document.getElementById('add-q-form');
+      var elCustomQText = document.getElementById('custom-q-text');
+      var elCustomQOpts = document.getElementById('custom-q-opts');
+
+      function openRunner(testId) {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, testId);
+        if (!group || !test) return;
+        activeTestId = testId;
+        currentQIndex = 0;
+        ensureQuestions(test);
+        elRunnerStudent.value = test.student || '';
+        elAddQForm.classList.remove('open');
+        renderRunner();
+        showScreen(elScreenRunner);
+      }
+
+      function renderRunner() {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, activeTestId);
+        if (!group || !test) return;
+        var qs = ensureQuestions(test);
+        if (currentQIndex < 0) currentQIndex = 0;
+        if (currentQIndex >= qs.length) currentQIndex = qs.length - 1;
+        var q = qs[currentQIndex];
+
+        elRunnerTitle.textContent = test.title;
+        elRunnerGroupName.textContent = group.name;
+
+        var answered = 0;
+        for (var i = 0; i < qs.length; i++) {
+          if (qs[i].selected !== null && qs[i].selected !== undefined) answered++;
+        }
+
+        elRunnerProgressText.textContent = 'Question ' + (currentQIndex + 1) + ' / ' + qs.length;
+        elRunnerAnsweredText.textContent = answered + ' répondue' + (answered > 1 ? 's' : '');
+        elRunnerProgressFill.style.width = Math.round(((currentQIndex + 1) / qs.length) * 100) + '%';
+
+        elQPrompt.textContent = q.text;
+        elQOptions.innerHTML = '';
+
+        var letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+        for (var oi = 0; oi < q.options.length; oi++) {
+          var optBtn = document.createElement('button');
+          optBtn.type = 'button';
+          optBtn.className = 'option-btn' + (q.selected === oi ? ' selected' : '');
+
+          var letter = document.createElement('span');
+          letter.className = 'option-letter';
+          letter.textContent = letters[oi] || (oi + 1);
+
+          var label = document.createElement('span');
+          label.textContent = q.options[oi];
+
+          optBtn.appendChild(letter);
+          optBtn.appendChild(label);
+
+          (function (choiceIndex) {
+            optBtn.addEventListener('click', function () {
+              q.selected = choiceIndex;
+              test.student = elRunnerStudent.value.trim();
+              saveState();
+              renderRunner();
+            });
+          })(oi);
+
+          elQOptions.appendChild(optBtn);
+        }
+
+        elQNote.value = q.note || '';
+        elBtnPrevQ.disabled = currentQIndex === 0;
+        elBtnNextQ.disabled = currentQIndex >= qs.length - 1;
+      }
+
+      // =========================================
+      // SCREEN 4: SAVED RESULT / SUMMARY
+      // =========================================
+      var elSummaryTitle = document.getElementById('summary-title');
+      var elSummarySubtitle = document.getElementById('summary-subtitle');
+      var elSummaryBody = document.getElementById('summary-body');
+
+      function openSummary(testId) {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, testId);
+        if (!group || !test) return;
+        activeTestId = testId;
+        var qs = ensureQuestions(test);
+
+        var score = 0;
+        for (var i = 0; i < qs.length; i++) {
+          if (qs[i].selected === qs[i].correctIndex) score++;
+        }
+        var total = qs.length;
+        var pct = total > 0 ? Math.round((score / total) * 100) : 0;
+
+        elSummaryTitle.textContent = test.title;
+        elSummarySubtitle.textContent = group.name + (test.student ? ' • ' + test.student : '');
+        elSummaryBody.innerHTML = '';
+
+        var hero = document.createElement('div');
+        hero.className = 'summary-hero';
+        hero.innerHTML =
+          '<div class="summary-score">' + score + ' / ' + total + '</div>' +
+          '<div class="summary-badge ' + (pct >= 65 ? '' : 'warn') + '">' +
+            (pct >= 75 ? 'Maîtrise solide (' + pct + '%)' : pct >= 50 ? 'En cours d’acquisition (' + pct + '%)' : 'Remédiation prioritaire (' + pct + '%)') +
+          '</div>' +
+          '<div class="summary-meta">Sauvegardé le ' + (test.date || todayLabel()) + '</div>';
+        elSummaryBody.appendChild(hero);
+
+        for (var j = 0; j < qs.length; j++) {
+          var q = qs[j];
+          var isOk = q.selected === q.correctIndex;
+          var item = document.createElement('div');
+          item.className = 'summary-item ' + (isOk ? 'correct' : 'wrong');
+
+          var qt = document.createElement('div');
+          qt.className = 'summary-q';
+          qt.textContent = 'Q' + (j + 1) + ' : ' + q.text;
+
+          var qa = document.createElement('div');
+          qa.className = 'summary-a';
+          var chosenText = (q.selected !== null && q.selected !== undefined && q.options[q.selected] !== undefined)
+            ? q.options[q.selected]
+            : 'Non répondu';
+          var correctText = (q.options[q.correctIndex] !== undefined) ? q.options[q.correctIndex] : '';
+          qa.innerHTML = 'Réponse : <span class="' + (isOk ? 'ok' : 'warn') + '"></span>' +
+            (!isOk && correctText ? ' • Attendu : <span class="ok"></span>' : '');
+          qa.querySelector('span').textContent = chosenText;
+          if (!isOk && correctText) {
+            qa.querySelectorAll('span')[1].textContent = correctText;
+          }
+
+          item.appendChild(qt);
+          item.appendChild(qa);
+
+          if (q.note) {
+            var qn = document.createElement('div');
+            qn.className = 'summary-a';
+            qn.textContent = 'Note : ' + q.note;
+            item.appendChild(qn);
+          }
+
+          elSummaryBody.appendChild(item);
+        }
+
+        showScreen(elScreenSummary);
+      }
+
+      function createAndStartNewTest(customTitle) {
+        var group = getGroup(activeGroupId);
+        if (!group) return;
+        var title = (customTitle || '').trim() || ('Nouveau test #' + (group.tests.length + 1));
+        var newTest = {
+          id: 't_' + Date.now(),
+          title: title,
+          status: 'todo',
+          date: 'Démarré le ' + todayLabel(),
+          note: 'En cours',
+          student: '',
+          questions: [
+            { id: 'nq1_' + Date.now(), text: 'Calculer la valeur de 3x - 2 pour x = 4 :', options: ['8', '10', '12', '14'], correctIndex: 1, selected: null, note: '' },
+            { id: 'nq2_' + Date.now(), text: 'Résoudre dans R : x + 6 = 15', options: ['x = 9', 'x = 21', 'x = -9', 'x = 8'], correctIndex: 0, selected: null, note: '' },
+            { id: 'nq3_' + Date.now(), text: 'Développer : 2(x + 5)', options: ['2x + 5', '2x + 10', 'x + 10', '2x - 10'], correctIndex: 1, selected: null, note: '' }
+          ]
+        };
+        group.tests.unshift(newTest);
+        saveState();
+        openRunner(newTest.id);
+      }
+
+      function openGroup(id) {
+        activeGroupId = id;
+        activeFilter = 'all';
+        renderGroup();
+        showScreen(elScreenGroup);
+      }
+
+      function setComposerStatus(status) {
+        newTestStatus = status;
+        if (status === 'todo') {
+          elChoiceTodo.classList.add('active');
+          elChoiceDone.classList.remove('active');
+        } else {
+          elChoiceDone.classList.add('active');
+          elChoiceTodo.classList.remove('active');
+        }
+      }
+
+      // Events
+      document.getElementById('btn-back-system').addEventListener('click', function () {
+        renderHome();
+        showScreen(elScreenHome);
+      });
+
+      document.getElementById('btn-back-group').addEventListener('click', function () {
+        activeGroupId = null;
+        renderHome();
+        showScreen(elScreenHome);
+      });
+
+      elSystemForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        handleCommand(elSystemInput.value);
+      });
+
+      var pills = document.querySelectorAll('.pill-btn');
+      for (var p = 0; p < pills.length; p++) {
+        (function (btn) {
+          btn.addEventListener('click', function () {
+            handleCommand(btn.getAttribute('data-cmd'));
+          });
+        })(pills[p]);
+      }
+
+      var tabBtns = document.querySelectorAll('.tab-btn');
+      for (var tb = 0; tb < tabBtns.length; tb++) {
+        (function (btn) {
+          btn.addEventListener('click', function () {
+            activeFilter = btn.getAttribute('data-filter');
+            renderGroup();
+          });
+        })(tabBtns[tb]);
+      }
+
+      elChoiceTodo.addEventListener('click', function () { setComposerStatus('todo'); });
+      elChoiceDone.addEventListener('click', function () { setComposerStatus('done'); });
+
+      document.getElementById('btn-new-test-now').addEventListener('click', function () {
+        createAndStartNewTest('');
+      });
+
+      elTestForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var title = elTestInput.value.trim();
+        elTestInput.value = '';
+        createAndStartNewTest(title);
+      });
+
+      // Runner events
+      document.getElementById('btn-back-runner').addEventListener('click', function () {
+        saveState();
+        renderGroup();
+        showScreen(elScreenGroup);
+      });
+
+      elRunnerStudent.addEventListener('input', function () {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, activeTestId);
+        if (test) {
+          test.student = elRunnerStudent.value.trim();
+          saveState();
+        }
+      });
+
+      elQNote.addEventListener('input', function () {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, activeTestId);
+        if (test && test.questions && test.questions[currentQIndex]) {
+          test.questions[currentQIndex].note = elQNote.value;
+          saveState();
+        }
+      });
+
+      elBtnPrevQ.addEventListener('click', function () {
+        if (currentQIndex > 0) {
+          currentQIndex--;
+          renderRunner();
+        }
+      });
+
+      elBtnNextQ.addEventListener('click', function () {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, activeTestId);
+        if (test && currentQIndex < test.questions.length - 1) {
+          currentQIndex++;
+          renderRunner();
+        }
+      });
+
+      document.getElementById('btn-save-draft').addEventListener('click', function () {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, activeTestId);
+        if (test) {
+          test.student = elRunnerStudent.value.trim();
+          saveState();
+          showToast('Réponses enregistrées ✓');
+        }
+      });
+
+      document.getElementById('btn-toggle-add-q').addEventListener('click', function () {
+        elAddQForm.classList.toggle('open');
+      });
+
+      document.getElementById('btn-save-custom-q').addEventListener('click', function () {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, activeTestId);
+        var qText = elCustomQText.value.trim();
+        var rawOpts = elCustomQOpts.value.trim();
+        if (!test || !qText) return;
+        var opts = rawOpts ? rawOpts.split('|').map(function (s) { return s.trim(); }).filter(Boolean) : ['Acquis', 'En cours', 'Non acquis'];
+        test.questions.push({
+          id: 'cq_' + Date.now(),
+          text: qText,
+          options: opts,
+          correctIndex: 0,
+          selected: null,
+          note: ''
+        });
+        elCustomQText.value = '';
+        elCustomQOpts.value = '';
+        elAddQForm.classList.remove('open');
+        currentQIndex = test.questions.length - 1;
+        saveState();
+        renderRunner();
+        showToast('Question ajoutée ✓');
+      });
+
+      document.getElementById('btn-finish-test').addEventListener('click', function () {
+        var group = getGroup(activeGroupId);
+        var test = getTest(group, activeTestId);
+        if (!test) return;
+        var qs = ensureQuestions(test);
+        var score = 0;
+        for (var i = 0; i < qs.length; i++) {
+          if (qs[i].selected === qs[i].correctIndex) score++;
+        }
+        var pct = qs.length > 0 ? Math.round((score / qs.length) * 100) : 0;
+        test.student = elRunnerStudent.value.trim();
+        test.status = 'done';
+        test.score = score;
+        test.total = qs.length;
+        test.date = todayLabel();
+        test.note = 'Maîtrise : ' + pct + '% (' + score + '/' + qs.length + ')';
+        saveState();
+        openSummary(test.id);
+      });
+
+      // Summary events
+      document.getElementById('btn-back-summary').addEventListener('click', function () {
+        renderGroup();
+        showScreen(elScreenGroup);
+      });
+
+      document.getElementById('btn-summary-to-group').addEventListener('click', function () {
+        renderGroup();
+        showScreen(elScreenGroup);
+      });
+
+      document.getElementById('btn-edit-answers').addEventListener('click', function () {
+        openRunner(activeTestId);
+      });
+
+      document.getElementById('btn-start-new-test').addEventListener('click', function () {
+        createAndStartNewTest('');
+      });
+
+      // Add Group Modal
+      document.getElementById('btn-open-group-modal').addEventListener('click', function () {
+        elNewGroupName.value = '';
+        elGroupModal.classList.add('open');
+        elNewGroupName.focus();
+      });
+
+      document.getElementById('btn-cancel-group').addEventListener('click', function () {
+        elGroupModal.classList.remove('open');
+      });
+
+      document.getElementById('btn-save-group').addEventListener('click', function () {
+        var name = elNewGroupName.value.trim();
+        if (!name) return;
+        state.groups.push({
+          id: 'g_' + Date.now(),
+          name: name,
+          initials: makeInitials(name),
+          tests: []
+        });
+        saveState();
+        elGroupModal.classList.remove('open');
+        renderHome();
+      });
+
+      // Boot
+      applyTheme(state.theme);
+      updateStatusBar();
+      initBattery();
+      renderHome();
+      setInterval(updateStatusBar, 15000);
+    })();
+  </script>
+</body>
+</html>
